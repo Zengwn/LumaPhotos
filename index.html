@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; media-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Luma · 光屿相册</title><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css"></head>
+<body><aside><div class="brand"><img src="assets/icon.svg" alt="">Luma</div><nav></nav><footer></footer></aside>
+<div id="work"><header><div id="history"></div>
+<label id="searchbox"><span id="mag"></span><input type="search" id="query" placeholder="搜索照片、人物、地点、标签" autocomplete="off" aria-label="搜索图库"><kbd>Ctrl K</kbd></label><div id="tools"></div></header>
+<main><div id="heading"></div><section id="hero"></section><div id="wall"></div></main></div>
+<div id="batch" hidden></div><div id="pop" hidden></div><div id="viewer" hidden></div>
+<dialog></dialog><div id="toast" hidden role="status"></div><div id="progress" hidden></div>
+<input hidden multiple type="file" id="files" accept="image/*,video/*"><input hidden multiple type="file" id="folder" webkitdirectory>
+<script src="vendor/icons.js"></script><script src="vendor/exifr.js"></script><script src="photos.js"></script><script src="demo.js"></script><script src="render.js"></script><script src="app.js"></script></body></html>
