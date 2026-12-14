@@ -1169,3 +1169,155 @@ label.field {
 #viewer canvas.media {
   touch-action: none;
 }
+#atlas {
+  height: clamp(300px, 47vh, 610px);
+  background: linear-gradient(145deg, #deebfa, #b9d8f1);
+  border-radius: 18px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.dark #atlas {
+  background: linear-gradient(145deg, #192432, #212f43);
+}
+#atlas canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#atlas canvas:active {
+  cursor: grabbing;
+}
+#atlas > span {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  font-size: 11px;
+  color: var(--mid);
+}
+.zoomers {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  background: var(--bg);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  display: grid;
+  padding: 3px;
+  z-index: 2;
+}
+#atlas .marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+  min-width: 36px;
+  height: 36px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 3px 14px #173e844d,
+    0 0 0 6px #356afb24;
+  background: #3068ef;
+  color: white;
+  font-weight: 600;
+}
+#atlas .marker:hover {
+  background: #134fd0;
+  scale: 1.05;
+}
+#pages {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#pageNum {
+  width: 66px;
+  background: var(--well);
+  border: 0;
+  border-radius: 6px;
+  text-align: center;
+  color: var(--ink);
+  padding: 4px;
+}
+#progress .stop {
+  padding: 4px 10px;
+  margin-left: 10px;
+  background: #ffffff22;
+}
+#progress .stop:hover {
+  background: #ffffff40;
+}
+#tools .aiButton {
+  color: var(--blue);
+}
+#tools .aiButton svg {
+  width: 18px;
+}
+#tools .aiButton {
+  padding: 0 7px;
+  height: 35px;
+  font-size: 13px;
+}
+.storage span {
+  max-width: 120px;
+}
+.missing {
+  opacity: 0.4;
+}
+.live {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: #1118;
+  color: white;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.live svg {
+  width: 13px;
+  height: 13px;
+}
+#motion {
+  color: white;
+  background: #ffffff22;
+  padding: 6px 10px;
+  border-radius: 16px;
+}
+#motion svg {
+  width: 15px;
+}
+#tools {
+  gap: 10px;
+}
+.modal .option > div {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#scanNum {
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  #tools .aiButton {
+    font-size: 0;
+    gap: 0;
+  }
+  #searchbox {
+    width: 38%;
+  }
+}
+.analyzing #work,
+.analyzing aside {
+  pointer-events: none;
+}
+.analyzing #progress {
+  box-shadow: 0 6px 30px #1c304550;
+}

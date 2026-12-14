@@ -55,8 +55,12 @@ const list = (s) => [
   ),
 ];
 const thumbURLs = new Map();
-const byId = (id) => items.find((p) => p.id === id);
+const byId = (id) =>
+  visible.find((p) => p.id === id) ||
+  sequence.find((p) => p.id === id) ||
+  items.find((p) => p.id === id);
 function thumb(p) {
+  if (p.linked) return placeholder + p.id;
   if (p.demo) return asset(p.demo);
   if (typeof p.thumb === "string") return p.thumb;
   if (!thumbURLs.has(p.id)) thumbURLs.set(p.id, URL.createObjectURL(p.thumb));
@@ -101,6 +105,7 @@ const groups = [
   ["trash", "trash2", "回收站"],
   ["people", "usersRound", "人物"],
   ["place", "mapPin", "地点"],
+  ["map", "map", "足迹地图"],
   ["tags", "tags", "标签"],
   ["folder", "folder", "文件夹"],
 ];
@@ -153,10 +158,11 @@ function notify(t) {
 // Store original blobs separately so opening a gallery never reads all full-size media.
 function openDB() {
   return new Promise((ok, fail) => {
-    let r = indexedDB.open("LumaLocal_v1", 1);
+    let r = indexedDB.open("LumaLocal_v1", 2);
     r.onupgradeneeded = () => {
-      for (let name of ["photos", "media", "config"])
-        r.result.createObjectStore(name);
+      for (let name of ["photos", "media", "config", "thumbs"])
+        if (!r.result.objectStoreNames.contains(name))
+          r.result.createObjectStore(name);
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => fail(r.error);
@@ -185,7 +191,15 @@ function write(changes) {
   });
 }
 const config = () => ["config", "state", { prefs, albums }];
-function save(arr = []) {
+async function save(arr = []) {
+  if (arr.some((p) => p.linked)) {
+    await remote(
+      "update",
+      arr.filter((p) => p.linked),
+    );
+    displayKey = "";
+    arr = arr.filter((p) => !p.linked);
+  }
   return write([config(), ...arr.map((p) => ["photos", p.id, p])]);
 }
 function applyTheme() {
@@ -197,29 +211,14 @@ function applyTheme() {
   );
 }
 function match(p, q) {
-  const s = [
-    p.name,
-    p.place,
-    p.folder,
-    p.date,
-    p.note,
-    p.camera,
-    ...p.tags,
-    ...p.people,
-  ]
-    .join(" ")
-    .toLowerCase();
-  return q
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .every((t) => s.includes(t));
+  return matches(p, q);
 }
 const alive = () => items.filter((p) => !p.trash && (prefs.demo || !p.demo));
 function inAlbum(a, p) {
   return a.rule ? match(p, a.rule) : a.ids.includes(p.id);
 }
 function library() {
+  if (linked) return shelf.rows || shelf.groups?.map((g) => g.cover) || [];
   let { page, key } = route,
     a = albums.find((x) => x.id === key);
   let all =
@@ -233,13 +232,21 @@ function library() {
   if (page === "album") all = all.filter((p) => a && inAlbum(a, p));
   if (["people", "place", "tags", "folder"].includes(page) && key)
     all = all.filter((p) =>
-      Array.isArray(p[page]) ? p[page].includes(key) : p[page] === key,
+      Array.isArray(p[page])
+        ? [
+            ...p[page],
+            ...(page === "people" ? p.faces || [] : p.labels || []),
+          ].includes(key)
+        : p[page] === key,
     );
   if (filter !== "all")
     all = all.filter((p) =>
       filter === "fav" ? p.fav : filter === "image" ? !p.video : p.video,
     );
-  if (query.value.trim()) all = all.filter((p) => match(p, query.value));
+  if (query.value.trim()) {
+    const q = parseSearch(query.value);
+    all = all.filter((p) => matches(p, q));
+  }
   return all.sort((a, b) =>
     page === "recent"
       ? (sort === "asc" ? 1 : -1) * (a.added - b.added)
@@ -266,7 +273,7 @@ function go(page, key, record = true) {
   if (innerWidth <= 760) document.body.classList.add("fold");
 }
 function nav() {
-  const all = alive(),
+  const all = linked ? [] : alive(),
     section = (name, action = "") =>
       '<div class="navhead">' + name + action + "</div>";
   const link = ([page, ic, label]) =>
@@ -284,21 +291,35 @@ function nav() {
     btn("forward", "chevronRight", "前进");
   $("[data-do=back]").disabled = !past.length;
   $("[data-do=forward]").disabled = !future.length;
-  $("#tools").innerHTML = btn(
-    "import",
-    "upload",
-    "导入照片或文件夹",
-    "primary",
-    "导入",
-  );
+  $("#tools").innerHTML =
+    (linked ? btn("scan", "refreshCw", "增量扫描") : "") +
+    btn("ai", "sparkles", "本地智能整理", "aiButton", "智能整理") +
+    btn("import", "upload", "导入照片或文件夹", "primary", "导入");
   $("nav").innerHTML =
     section("资料库") +
     groups.slice(0, 5).map(link).join("") +
+    (window.localFiles
+      ? btn(
+          "sources",
+          "hardDrive",
+          "切换或管理目录",
+          linked ? "active" : "",
+          "<span>" +
+            (linked
+              ? esc(rootName(roots.find((r) => r.id === linked)))
+              : "关联目录") +
+            "</span>",
+        )
+      : "") +
     section("探索") +
     groups.slice(5).map(link).join("") +
     section("我的相册", btn("new", "plus", "新建相册")) +
     albums
-      .filter((a) => prefs.demo || !a.demo)
+      .filter(
+        (a) =>
+          (linked ? !a.demo : prefs.demo || !a.demo) &&
+          (a.root || 0) === linked,
+      )
       .map((a) => {
         let p = all.find((p) => inAlbum(a, p));
         return btn(
@@ -316,7 +337,7 @@ function nav() {
         );
       })
       .join("") +
-    (!albums.some((a) => prefs.demo || !a.demo)
+    (!albums.some((a) => (prefs.demo || !a.demo) && (a.root || 0) === linked)
       ? btn("new", "plus", "新建相册", "", "新建相册")
       : "");
   $("footer").innerHTML =
@@ -326,13 +347,15 @@ function nav() {
       "本地图库设置",
       "storage",
       "<span>" +
-        (prefs.demo ? "示例图库" : "本地图库") +
+        (linked ? "目录图库" : prefs.demo ? "示例图库" : "本地图库") +
         '</span><i class="dot"></i>',
     ) + btn("settings", "settings", "设置");
 }
 function render() {
   applyTheme();
   nav();
+  $("#pages")?.remove();
+  if (linked && getPage()) return;
   visible = library();
   const { page, key } = route,
     a = albums.find((x) => x.id === key);
@@ -341,7 +364,9 @@ function render() {
     page === "album"
       ? a?.name || "相册"
       : key || groups.find((x) => x[0] === page)[2];
-  const subtitle = visible.length + " 个项目";
+  const subtitle =
+    (linked ? shelf.total : visible.length) +
+    (linked && category ? " 个分组" : " 个项目");
   $("#heading").innerHTML =
     '<div class="row">' +
     (key && page !== "album"
@@ -353,7 +378,7 @@ function render() {
     subtitle +
     '</span></div><div class="actions">' +
     (page === "album" ? btn("manage", "ellipsis", "相册管理") : "") +
-    (category
+    (category || page === "map"
       ? ""
       : '<div class="join">' +
         btn(
@@ -387,6 +412,7 @@ function render() {
   $("#hero").innerHTML = "";
   stories = [];
   if (
+    !linked &&
     page === "all" &&
     !query.value &&
     filter === "all" &&
@@ -394,10 +420,13 @@ function render() {
     visible.length >= 2
   )
     makeHero();
-  if (!visible.length) empty();
-  else if (category) cards(page);
+  if (page === "map") atlas();
+  else if (!visible.length) empty();
+  else if (category) linked ? linkedCards() : cards(page);
   else wall();
   batch();
+  pager();
+  observeThumbs();
 }
 function empty() {
   const p = route.page,
@@ -449,18 +478,16 @@ function makeHero() {
       if (!buckets.has(k)) buckets.set(k, []);
       buckets.get(k).push(p);
     }
-    stories = [...buckets.values()]
-      .slice(0, 5)
-      .map((arr) => ({
-        name:
-          arr[0].place ||
-          arr[0].date.slice(0, 4) +
-            " 年 " +
-            Number(arr[0].date.slice(5, 7)) +
-            " 月",
-        cover: arr.find((p) => p.w > p.h) || arr[0],
-        arr,
-      }));
+    stories = [...buckets.values()].slice(0, 5).map((arr) => ({
+      name:
+        arr[0].place ||
+        arr[0].date.slice(0, 4) +
+          " 年 " +
+          Number(arr[0].date.slice(5, 7)) +
+          " 月",
+      cover: arr.find((p) => p.w > p.h) || arr[0],
+      arr,
+    }));
   }
   if (!stories.length) return;
   heroIndex = (heroIndex + stories.length) % stories.length;
@@ -481,7 +508,16 @@ function makeHero() {
 function cards(page) {
   let map = new Map();
   for (let p of visible)
-    for (let v of [].concat(p[page] || [])) {
+    for (let v of new Set(
+      [].concat(
+        p[page] || [],
+        page === "tags"
+          ? p.labels || []
+          : page === "people"
+            ? p.faces || []
+            : [],
+      ),
+    )) {
       if (!v) continue;
       if (!map.has(v)) map.set(v, []);
       map.get(v).push(p);
@@ -516,7 +552,7 @@ function cards(page) {
 function shot(p, ratio) {
   const liked = p.fav ? " liked" : "",
     checked = selected.has(p.id);
-  return `<button class="shot${checked ? " selected" : ""}" style="flex:${ratio} 1 0" data-do="open" data-val="${p.id}" title="${esc(p.name)}"><img alt="${esc(p.name)}" draggable="false" loading="lazy" style="filter:${renderer.filter(p.adj)}" src="${thumb(p)}"><span data-do="pick" data-val="${p.id}" class="mark" title="选择">${icon(checked ? "circleCheck" : "circle")}</span><span class="fav${liked}" data-do="like" data-val="${p.id}" title="${liked ? "取消收藏" : "收藏"}">${icon("heart")}</span>${p.video ? '<span class="duration">' + icon("play") + p.duration + "</span>" : ""}</button>`;
+  return `<button class="shot${checked ? " selected" : ""}" style="flex:${ratio} 1 0" data-do="open" data-val="${p.id}" title="${esc(p.name)}">${p.live ? '<span class="live">' + icon("aperture") + " 实况</span>" : ""}<img alt="${esc(p.name)}" draggable="false" loading="lazy" style="filter:${renderer.filter(p.adj)}" src="${thumb(p)}"><span data-do="pick" data-val="${p.id}" class="mark" title="选择">${icon(checked ? "circleCheck" : "circle")}</span><span class="fav${liked}" data-do="like" data-val="${p.id}" title="${liked ? "取消收藏" : "收藏"}">${icon("heart")}</span>${p.video ? '<span class="duration">' + icon("play") + (p.duration || "视频") + "</span>" : ""}</button>`;
 }
 function wall() {
   const wrap = $("#wall"),
@@ -614,7 +650,7 @@ function batch() {
     ' 项</span><i class="rule"></i>' +
     (route.page === "trash"
       ? btn("restore", "undo2", "恢复", "", "恢复") +
-        textbtn("purge", "彻底删除", "danger")
+        (linked ? "" : textbtn("purge", "彻底删除", "danger"))
       : btn("likes", "heart", "批量收藏", "", allLiked ? "取消收藏" : "收藏") +
         btn("add", "album", "添加至相册", "", "加入相册") +
         btn("tag", "tag", "批量添加标签", "", "标签") +
@@ -697,10 +733,10 @@ function settings() {
     "图库设置",
     '<div class="row">' +
       icon("hardDrive") +
-      "<div>本地图库 · " +
+      "<div>副本图库 · " +
       n.length +
       ' 项<p class="note">媒体副本 ' +
-      bytes(n.reduce((a, p) => a + p.size, 0)) +
+      bytes(n.reduce((a, p) => a + p.size + (p.clipSize || 0), 0)) +
       "，含回收站</p></div></div>" +
       option(
         "theme",
@@ -725,7 +761,7 @@ function settings() {
       ) +
       '<div class="inset note" id="gpuInfo">' +
       esc(renderer.info(prefs.gpu)) +
-      '</div><p class="note">显卡偏好由系统及驱动决定。兼容模式停用照片着色器。导入会保存本地副本，请保留原件。</p>' +
+      '</div><p class="note">显卡偏好由系统及驱动决定。兼容模式停用照片着色器。副本图库会占用额外磁盘空间。请保留原件。</p>' +
       '<label><input id="memories" type="checkbox" ' +
       (prefs.memories ? "checked" : "") +
       '> 显示时光回忆</label><label><input id="demo" type="checkbox" ' +
@@ -747,14 +783,23 @@ function settings() {
 }
 function importDialog() {
   modal(
-    "导入到本地图库",
-    btn(
-      "files",
-      "imagePlus",
-      "选择照片或视频",
-      "option",
-      "<div><b>照片和视频</b><small>可以一次选择多个文件</small></div>",
-    ) +
+    "添加照片与视频",
+    (window.localFiles
+      ? btn(
+          "link",
+          "folderInput",
+          "关联目录",
+          "option on",
+          "<div><b>关联目录 · 不复制原件</b><small>按需读取，可增量扫描</small></div>",
+        )
+      : "") +
+      btn(
+        "files",
+        "imagePlus",
+        "选择照片或视频",
+        "option",
+        "<div><b>照片和视频</b><small>可以一次选择多个文件</small></div>",
+      ) +
       btn(
         "folder",
         "folderPlus",
@@ -762,11 +807,13 @@ function importDialog() {
         "option",
         "<div><b>整个文件夹</b><small>保留子目录的相对路径</small></div>",
       ) +
-      '<div class="note">文件会复制到本机的应用存储中，原件不变。首次导入成功后自动隐藏示例图库。也可以把文件拖到窗口中。</div>',
+      '<div class="note">选择文件或整个文件夹会导入到副本图库。关联目录仅读取原件。首次导入成功后自动隐藏示例图库。也可以把文件拖到窗口中。</div>',
   );
 }
-async function mediaInfo(file) {
-  const url = URL.createObjectURL(file),
+async function mediaInfo(file, small = true, streamUrl = "") {
+  const url =
+      streamUrl ||
+      URL.createObjectURL(await smart.preview(file, file.name, small)),
     video =
       file.type.startsWith("video/") ||
       /\.(mp4|mov|webm|m4v|ogv)$/i.test(file.name);
@@ -783,6 +830,7 @@ async function mediaInfo(file) {
         fail(Error("格式不可用"));
       };
       if (video) {
+        if (streamUrl) el.crossOrigin = "anonymous";
         el.preload = "auto";
         el.muted = true;
       }
@@ -841,6 +889,8 @@ async function mediaInfo(file) {
         Number.isFinite(meta.latitude) && Number.isFinite(meta.longitude)
           ? meta.latitude.toFixed(3) + ", " + meta.longitude.toFixed(3)
           : "",
+      lat: meta.latitude ?? null,
+      lon: meta.longitude ?? null,
       added: Date.now(),
       w,
       h,
@@ -849,7 +899,7 @@ async function mediaInfo(file) {
       tags: [],
     };
   } finally {
-    URL.revokeObjectURL(url);
+    if (!streamUrl) URL.revokeObjectURL(url);
     if (video) {
       el.removeAttribute("src");
       el.load();
@@ -857,7 +907,7 @@ async function mediaInfo(file) {
   }
 }
 async function importList(files) {
-  if (!files.length || importing) return;
+  if (!files.length || importing || aiBusy || busyScan) return;
   importing = true;
   let done = 0,
     bad = 0,
@@ -868,11 +918,22 @@ async function importList(files) {
   progress.hidden = false;
   const existing = new Set(items.map((p) => p.hash).filter(Boolean));
   try {
-    for (const file of files) {
+    const stem = (file) =>
+      (file.webkitRelativePath || file.name)
+        .replace(/\.[^.]+$/, "")
+        .toLowerCase();
+    const clips = new Map(
+      files.filter((f) => /\.mov$/i.test(f.name)).map((f) => [stem(f), f]),
+    );
+    const paired = new Set();
+    for (const file of [...files].sort(
+      (a, b) => Number(/\.mov$/i.test(a.name)) - Number(/\.mov$/i.test(b.name)),
+    )) {
+      if (paired.has(file)) continue;
       progress.textContent = "正在导入 " + ++i + " / " + files.length;
       if (
         (!/^(image|video)\//i.test(file.type) &&
-          !/\.(jpg|jpeg|png|gif|bmp|webp|avif|mov|mp4|m4v|webm)$/i.test(
+          !/\.(jpg|jpeg|png|gif|bmp|webp|avif|mov|mp4|m4v|webm|heic|heif|arw|dng|cr2|cr3|nef|nrw|orf|rw2|raf|pef|srw)$/i.test(
             file.name,
           )) ||
         /svg/i.test(file.type)
@@ -898,7 +959,24 @@ async function importList(files) {
         }
         const p = await mediaInfo(file);
         p.hash = hash;
+        const clip =
+          /\.(heic|heif|jpe?g)$/i.test(file.name) && clips.get(stem(file));
+        if (clip) {
+          p.live = true;
+          p.clipName = clip.name;
+          p.clipSize = clip.size;
+          paired.add(clip);
+        }
         await write([
+          ...(clip
+            ? [
+                [
+                  "media",
+                  p.id + ":live",
+                  clip.slice(0, clip.size, clip.type || "video/quicktime"),
+                ],
+              ]
+            : []),
           ["media", p.id, file.slice(0, file.size, file.type)],
           ["photos", p.id, p],
         ]);
@@ -916,9 +994,14 @@ async function importList(files) {
     }
     if (done) {
       prefs.demo = false;
+      prefs.root = linked = 0;
+      requestId++;
+      lastQuery = displayKey = "";
       await save();
       if (active) exitViewer();
-      go("all");
+      past = [];
+      future = [];
+      go("all", undefined, false);
     }
   } finally {
     importing = false;
@@ -949,7 +1032,9 @@ function newAlbum(ids = []) {
 }
 function chooseAlbum(ids) {
   pending = ids;
-  const opts = albums.filter((a) => !a.rule && (prefs.demo || !a.demo));
+  const opts = albums.filter(
+    (a) => !a.rule && (prefs.demo || !a.demo) && (a.root || 0) === linked,
+  );
   modal(
     "加入相册",
     btn("newWith", "plus", "创建相册", "option", "新建相册") +
@@ -1038,6 +1123,10 @@ async function show(id, side = "") {
   release();
   const seq = viewerSeq;
   const p = (active = byId(id));
+  if (!p) {
+    exitViewer();
+    return;
+  }
   panel = side;
   zoom = 1;
   pan = [0, 0];
@@ -1049,6 +1138,15 @@ async function show(id, side = "") {
   viewer.innerHTML =
     '<div class="viewbar"><div class="row">' +
     btn("exit", "x", "关闭大图") +
+    (p.live
+      ? btn(
+          "motion",
+          "aperture",
+          side === "live" ? "返回照片" : "播放实况",
+          "btn",
+          side === "live" ? "返回照片" : "实况",
+        )
+      : "") +
     '<span class="truncate">' +
     (idx + 1) +
     " / " +
@@ -1082,7 +1180,7 @@ async function show(id, side = "") {
         btn("next", "chevronRight", "下一张")
       : "") +
     "</div>" +
-    (side ? '<div class="panel"></div>' : "") +
+    (side && side !== "live" ? '<div class="panel"></div>' : "") +
     '</div><div class="film">' +
     sequence
       .slice(left, left + 9)
@@ -1098,6 +1196,7 @@ async function show(id, side = "") {
       )
       .join("") +
     "</div>";
+  if (linked) observeThumbs();
   if (side === "info")
     $(".panel").innerHTML =
       "<h3>" +
@@ -1111,8 +1210,18 @@ async function show(id, side = "") {
       "</div>" +
       field("date", "拍摄日期", p.date, "", "date") +
       field("location", "地点", p.place) +
+      field(
+        "gps",
+        "经纬度 · 纬度在前",
+        coord(p)?.join(", ") || "",
+        "例如 31.23, 121.47",
+      ) +
       field("people", "人物", p.people.join("，"), "多人用逗号分隔") +
       field("tags", "标签", p.tags.join("，"), "多个标签用逗号分隔") +
+      (p.analyzed
+        ? field("autoTags", "自动标签", p.labels?.join("，") || "") +
+          field("autoFaces", "人脸分组", p.faces?.join("，") || "")
+        : "") +
       field("note", "描述", p.note) +
       textbtn("metadata", "保存信息", "primary");
   if (side === "edit")
@@ -1140,12 +1249,21 @@ async function show(id, side = "") {
       textbtn("export", "导出调整后的 PNG") +
       '<p class="note">仅保存调整参数，原件保持不变。切换照片前请保存。</p>';
   try {
-    const blob = p.demo ? null : await read("media", p.id);
+    const motion = side === "live";
+    const stream = p.linked && (p.video || motion);
+    const blob = p.demo || stream ? null : await original(p, motion);
+    const preview =
+      blob && !p.video && !motion ? await smart.preview(blob, p.name) : blob;
     if (seq !== viewerSeq) return;
-    const url = p.demo ? asset(p.demo) : (mediaUrl = URL.createObjectURL(blob));
-    if (p.video) {
+    const url = p.demo
+      ? asset(p.demo)
+      : stream
+        ? sourceUrl(p, motion)
+        : (mediaUrl = URL.createObjectURL(preview));
+    if (p.video || motion) {
       const video = document.createElement("video");
       video.controls = true;
+      video.onerror = () => notify("当前解码器无法播放此视频");
       video.src = url;
       $("#screen").prepend(video);
       $("#loading").remove();
@@ -1211,7 +1329,47 @@ async function action(el) {
     notify("请先选择照片");
     return;
   }
+  if (aiBusy && act !== "stopAI") {
+    notify("请等待智能整理结束，或点击停止");
+    return;
+  }
+  if (
+    [
+      "library",
+      "sources",
+      "link",
+      "scan",
+      "cancelScan",
+      "unlink",
+      "unlinkYes",
+      "gotoPage",
+    ].includes(act)
+  )
+    return folderAction(act, v);
   switch (act) {
+    case "ai":
+      if (busyScan || importing) {
+        notify("请等待导入或扫描完成");
+        break;
+      }
+      if (visible.length && $(".shot")) aiDialog();
+      else notify("请先打开包含照片的视图");
+      break;
+    case "analyze":
+      return analyze();
+    case "stopAI":
+      stopAI = true;
+      break;
+    case "forget":
+      modal(
+        "清除当前视图的自动结果？",
+        "手动添加的人物、标签及原件不会改变。",
+        "confirmForget",
+        "清除",
+      );
+      break;
+    case "confirmForget":
+      return analyze(true);
     case "fold":
       document.body.classList.toggle("fold");
       setTimeout(render);
@@ -1403,6 +1561,7 @@ async function action(el) {
         ...arr.flatMap((p) => [
           ["photos", p.id],
           ["media", p.id],
+          ["media", p.id + ":live"],
         ]),
       ]);
       for (let id of selected) {
@@ -1446,6 +1605,7 @@ async function action(el) {
       }
       const album = {
         id: uid(),
+        root: linked,
         name,
         rule: $("#alRule")?.value.trim() || "",
         ids: pending,
@@ -1537,6 +1697,24 @@ async function action(el) {
       break;
     }
     case "metadata": {
+      const raw = $("#gps").value.trim(),
+        c = raw.split(/[,，]/).map(Number);
+      if (
+        raw &&
+        (c.length !== 2 ||
+          !Number.isFinite(c[0] + c[1]) ||
+          Math.abs(c[0]) > 90 ||
+          Math.abs(c[1]) > 180)
+      ) {
+        notify("请填写有效的纬度和经度");
+        return;
+      }
+      active.lat = raw ? c[0] : null;
+      active.lon = raw ? c[1] : null;
+      if ($("#autoTags")) {
+        active.labels = list($("#autoTags").value);
+        active.faces = list($("#autoFaces").value);
+      }
       if (!$("#date").value) return;
       Object.assign(active, {
         date: $("#date").value,
@@ -1564,10 +1742,24 @@ async function action(el) {
       if (active === arr[0]) show(active.id);
       notify("已保存调整");
       break;
-    case "download":
-      if (mediaUrl || active.demo)
-        download(active.demo ? asset(active.demo) : mediaUrl, active.name);
+    case "motion":
+      slide(false);
+      show(active.id, panel === "live" ? "" : "live");
       break;
+    case "download": {
+      const p = active,
+        motion = panel === "live";
+      if (p.demo) download(asset(p.demo), p.name);
+      else {
+        const u = URL.createObjectURL(await original(p, motion));
+        download(
+          u,
+          motion ? p.clipName || p.name.replace(/\.[^.]+$/, ".MOV") : p.name,
+        );
+        setTimeout(() => URL.revokeObjectURL(u), 60000);
+      }
+      break;
+    }
     case "export": {
       const name = active.name.replace(/\.[^.]+$/, "") + "-Luma.png";
       $("#screen canvas")?.toBlob((blob) => {
@@ -1581,6 +1773,7 @@ async function action(el) {
   }
 }
 document.addEventListener("click", (e) => {
+  if (aiBusy && !e.target.closest('[data-do="stopAI"]')) return;
   const el = e.target.closest("[data-do]");
   if (
     innerWidth <= 760 &&
@@ -1622,16 +1815,33 @@ document.addEventListener("input", (e) => {
     paint();
   }
 });
+let searchTimer;
 query.addEventListener("input", () => {
+  if (linked) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      finish();
+      main.scrollTop = 0;
+    }, 280);
+    return;
+  }
   selected.clear();
   selecting = false;
   render();
   main.scrollTop = 0;
 });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.id === "pageNum") {
+    jumpPage(e.target.value);
+    return;
+  }
   if (dialog.open) {
     if (e.key === "Enter" && e.target.tagName === "INPUT")
       dialog.querySelector(".primary")?.click();
+    return;
+  }
+  if (aiBusy) {
+    if (e.key === "Escape") stopAI = true;
     return;
   }
   if (e.key === "Escape") {
@@ -1734,6 +1944,12 @@ async function start() {
       ids: items.filter((p) => p.folder === name).map((p) => p.id),
     }));
     await save(items);
+  }
+  try {
+    await refreshRoots();
+    linked = roots.some((r) => r.id === prefs.root) ? prefs.root : 0;
+  } catch (e) {
+    console.warn(e);
   }
   render();
 }

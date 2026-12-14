@@ -13,5 +13,5 @@ s=Path('index.html').read_text(encoding="utf-8").replace('assets/icon.svg','data
 s=s.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
 s=s.replace('<link rel="stylesheet" href="style.css">','<style>'+Path('style.css').read_text(encoding="utf-8")+'</style>')
 s=re.sub(r'<script src="([^"]+)"></script>',script,s)
-s+='\n<!--\n'+'\n'.join(Path(f).read_text(encoding="utf-8") for f in ['CREDITS.txt','vendor/exifr.LICENSE','vendor/lucide.LICENSE']).replace('--','—')+'\n-->'
+s+='\n<!--\n'+'\n'.join(Path(f).read_text(encoding="utf-8") for f in ['CREDITS.txt','vendor/exifr.LICENSE','vendor/lucide.LICENSE','vendor/Apache-2.0.txt','vendor/face.LICENSE','vendor/atlas.LICENSE','vendor/heif-js.LICENSE','vendor/heif.LICENSE']).replace('--','—')+'\n-->'
 Path('Luma.html').write_text(s,encoding='utf-8')

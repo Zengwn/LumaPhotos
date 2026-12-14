@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; media-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob: luma-media:; media-src 'self' blob: data: luma-media:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: luma-media:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Luma · 光屿相册</title><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css"></head>
 <body><aside><div class="brand"><img src="assets/icon.svg" alt="">Luma</div><nav></nav><footer></footer></aside>
 <div id="work"><header><div id="history"></div>
@@ -9,5 +9,5 @@
 <main><div id="heading"></div><section id="hero"></section><div id="wall"></div></main></div>
 <div id="batch" hidden></div><div id="pop" hidden></div><div id="viewer" hidden></div>
 <dialog></dialog><div id="toast" hidden role="status"></div><div id="progress" hidden></div>
-<input hidden multiple type="file" id="files" accept="image/*,video/*"><input hidden multiple type="file" id="folder" webkitdirectory>
-<script src="vendor/icons.js"></script><script src="vendor/exifr.js"></script><script src="photos.js"></script><script src="demo.js"></script><script src="render.js"></script><script src="app.js"></script></body></html>
+<input hidden multiple type="file" id="files" accept="image/*,video/*,.heic,.heif,.dng,.cr2,.cr3,.arw,.nef,.nrw,.raf,.orf,.rw2,.srw,.pef,.mov"><input hidden multiple type="file" id="folder" webkitdirectory>
+<script src="vendor/icons.js"></script><script src="vendor/exifr.js"></script><script src="photos.js"></script><script src="demo.js"></script><script src="render.js"></script><script src="vendor/world.js"></script><script src="vendor/names.js"></script><script src="vendor/heif.js"></script><script src="vendor/face.js"></script><script src="weights.js"></script><script src="smart.js"></script><script src="atlas.js"></script><script src="folders.js"></script><script src="app.js"></script></body></html>

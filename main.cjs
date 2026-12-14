@@ -1,3 +1,4 @@
+const startCatalog = require("./native.cjs");
 const { app, BrowserWindow, Menu, session, ipcMain } = require("electron");
 const path = require("node:path");
 app.setName("Luma");
@@ -40,6 +41,7 @@ app.whenReady().then(() => {
         { role: "windowMenu" },
       ]),
     );
+  startCatalog();
   openLibrary();
   app.on("activate", () => {
     if (!BrowserWindow.getAllWindows().length) openLibrary();
