@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data: blob: luma-media:; media-src 'self' blob: data: luma-media:; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file: 'unsafe-inline'; connect-src 'self' data: blob: luma-media:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>光屿相册</title><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mobile.css"></head>
+<body><aside><div class="brand"><img src="assets/icon.svg" alt=""><span id="appName">光屿相册</span></div><nav></nav><footer></footer></aside>
+<div id="work"><header><div id="history"></div>
+<label id="searchbox"><span id="mag"></span><input type="search" id="query" placeholder="搜索照片、人物、地点" autocomplete="off" aria-label="搜索图库"><kbd>Ctrl K</kbd></label><div id="tools"></div></header>
+<main><div id="heading"></div><section id="hero"></section><div id="wall"></div></main><div id="tabs"></div></div>
+<div id="batch" hidden></div><div id="pop" hidden></div><div id="viewer" hidden></div>
+<dialog></dialog><div id="toast" hidden role="status"></div><div id="progress" hidden></div>
+<script src="vendor/icons.js"></script><script src="render.js"></script><script src="vendor/world.js"></script><script src="vendor/names.js"></script><script src="smart.js"></script><script src="vendor/places.js"></script><script src="places.js"></script><script src="atlas.js"></script><script src="library.js"></script><script src="capture-time.js"></script><script src="mobile.js"></script><script src="app.js"></script></body></html>

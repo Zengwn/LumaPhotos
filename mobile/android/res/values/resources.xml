@@ -1,0 +1,11 @@
+<resources>
+  <string name="app_name">Luma Photos Local</string>
+  <style name="LumaTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">#FFFFFF</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:statusBarColor">#FFFFFF</item>
+    <item name="android:navigationBarColor">#FFFFFF</item>
+    <item name="android:windowNoTitle">true</item>
+  </style>
+</resources>

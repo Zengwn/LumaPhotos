@@ -1,0 +1,3 @@
+da6b936963826fc432182bf0ce65fe0fa45a26471a367a2d4a91a3e8ab8d8baa  LumaPhotos-1.0.1-Android-Local.apk
+86ac0f4631c1f4827cce65e920e15fc4e81ab9e816c3816fcd7955e5764aa548  LumaPhotos-1.0.1-iOS-Local-Simulator.zip
+33a5e84bd3035ef137c895967bd4158e1af1fd520fa972ac486ef4405346cc08  LumaPhotos-1.0.1-iOS-Local-Unsigned.ipa

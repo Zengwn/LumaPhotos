@@ -1,9 +1,9 @@
 {
   "name": "luma-local-photos",
-  "productName": "Luma",
-  "version": "1.0.0",
+  "productName": "Luma Photos",
+  "version": "1.0.1",
   "private": true,
-  "description": "Luma 光屿 · 本地桌面相册",
+  "description": "Offline photo library for the desktop",
   "author": "Luma",
   "main": "main.cjs",
   "scripts": {
@@ -31,12 +31,29 @@
       "target": "nsis"
     },
     "linux": {
-      "target": "AppImage",
-      "category": "Photography"
+      "target": [
+        "deb",
+        "rpm"
+      ],
+      "category": "Photography",
+      "executableName": "luma-local-photos",
+      "desktop": {
+        "entry": {
+          "Name[zh_CN]": "光屿相册",
+          "Name[zh_TW]": "光嶼相冊"
+        }
+      }
     },
     "mac": {
       "category": "public.app-category.photography",
-      "target": "dmg"
+      "target": "pkg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": false,
+      "deleteAppDataOnUninstall": false
     }
   }
 }

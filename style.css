@@ -1,3 +1,4 @@
+img { image-orientation: from-image; }
 * {
   box-sizing: border-box;
 }
@@ -93,7 +94,8 @@ textarea:focus-visible {
 input:where([type="search"], [type="text"]),
 textarea,
 select,
-input[type="date"] {
+input[type="date"],
+input[type="time"] {
   background: var(--well);
   border: none;
   padding: 10px 12px;
@@ -174,15 +176,19 @@ body.fold aside {
   display: none;
 }
 .brand {
-  font:
-    700 27px/1 Arial,
-    sans-serif;
-  letter-spacing: -1.15px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 79px;
   padding-left: 11px;
+}
+#appName:lang(en) {
+  font: 700 20px/1.12 Arial, sans-serif;
+  letter-spacing: -.72px;
 }
 .brand img {
   width: 37px;
@@ -1006,9 +1012,9 @@ label.field {
   #history button:first-child {
     margin-right: 3px;
   }
-  .brand {
-    font-size: 24px;
-  }
+  .brand { font-size: 20px; padding-left: 6px; gap: 8px; }
+  #appName:lang(en) { font-size: 18px; }
+  .brand img { width: 32px; height: 32px; }
   .day h2 {
     font-size: 17px;
   }
@@ -1321,3 +1327,35 @@ label.field {
 .analyzing #progress {
   box-shadow: 0 6px 30px #1c304550;
 }
+
+.corrections {
+  max-height: 48vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.corrections label {
+  display: block;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+#progress.aiBackground {left:auto; right:16px; bottom:82px;transform:none; font-size:13px; padding:8px 14px; border-radius:18px}
+#progress .stop {padding:4px 8px}
+.panel details summary {cursor:pointer; color:var(--muted); font-size:13px;margin:8px 0}
+.trash-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 13px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-height: 28vh;
+  overflow-y: auto;
+  font-size: 13px;
+}
+.trash-list li { padding: 7px 0; overflow-wrap: anywhere; }
+.trash-list li + li { border-top: 1px solid var(--line); }
+.trash-foot { flex-wrap: wrap; }
+button.erase { color: white; background: #bf303d; }
+button.erase:hover { background: #a52231 !important; }
+.trash-foot button:focus-visible { outline: 2px solid #548bfc; outline-offset: 3px; }

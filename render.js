@@ -71,8 +71,9 @@ const renderer = (() => {
   }
   function draw(img, a, pref) {
     init(pref);
-    const w = img.naturalWidth,
-      h = img.naturalHeight;
+    // ImageBitmaps already contain upright pixels. Upload them unchanged.
+    const w = img.naturalWidth || img.width,
+      h = img.naturalHeight || img.height;
     const [brightness, contrast, saturation] = a.map((v) => 1 + v / 100);
     if (gl && Math.max(w, h) <= gl.getParameter(gl.MAX_TEXTURE_SIZE)) {
       try {
@@ -142,7 +143,19 @@ const renderer = (() => {
     }
     last = null;
   }
+  // Decode once. HTMLImageElement already respects EXIF in the native path.
+  // An oriented bitmap makes the same pixel order explicit for WebGL and PNG.
+  async function upright(input, orientation) {
+    if (!input || !window.createImageBitmap) return null;
+    if (input instanceof Blob && !(orientation >= 2 && orientation <= 8)) return null;
+    try {
+      return await createImageBitmap(input, { imageOrientation: "from-image" });
+    } catch {
+      return null; // Keep the native image path for unsupported formats.
+    }
+  }
   return {
+    upright,
     draw,
     filter,
     release,

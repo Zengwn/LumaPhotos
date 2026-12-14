@@ -18,7 +18,7 @@ const placeholder =
 let previews = new Map(),
   queue = [],
   running = 0;
-const cacheKey = (p) => p.id + "-" + p.mtime + "-" + p.size;
+const cacheKey = (p) => (p.video ? "" : "exif1-") + p.id + "-" + p.mtime + "-" + p.size;
 async function original(p, motion = false) {
   if (p.linked && !motion && !p.video) {
     const ext = p.name.split(".").pop().toLowerCase();
@@ -33,7 +33,46 @@ async function original(p, motion = false) {
   }
   return read("media", p.id + (motion ? ":live" : ""));
 }
+// Only inspect legacy copies as they enter the viewport. Merge thumbnail-only
+// changes with the latest record so a concurrent edit or deletion wins.
+const checkingCopies = new WeakMap();
+async function refreshCopy(p) {
+  try {
+    const file = await original(p);
+    if (!file) return storedThumb(p);
+    const patch = { orientation: await photoOrientation(file) };
+    if (patch.orientation !== 1) {
+      const { thumb, w, h } = await mediaInfo(new File([file], p.name, {type:"image/jpeg"}));
+      Object.assign(patch, { thumb, w, h });
+    }
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("photos", "readwrite");
+      const store = tx.objectStore("photos");
+      const req = store.get(p.id);
+      req.onsuccess = () => {
+        if (req.result) store.put({ ...req.result, ...patch }, p.id);
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    if (patch.thumb && thumbURLs.has(p.id)) {
+      URL.revokeObjectURL(thumbURLs.get(p.id));
+      thumbURLs.delete(p.id);
+    }
+    Object.assign(p, patch);
+  } catch (error) {
+    console.warn("保留已有缩略图", error);
+  } finally {
+    checkingCopies.delete(p);
+  }
+  return storedThumb(p);
+}
 async function getPreview(p) {
+  if (!p.linked) {
+    if (!needsOrientation(p)) return storedThumb(p);
+    if (!checkingCopies.has(p)) checkingCopies.set(p, refreshCopy(p));
+    return checkingCopies.get(p);
+  }
   const k = cacheKey(p);
   if (previews.has(k)) return previews.get(k);
   const task = (async () => {
@@ -111,10 +150,9 @@ function observeThumbs() {
       previews.delete(k);
       task.then((u) => URL.revokeObjectURL(u)).catch(() => {});
     }
-  if (linked)
-    for (const img of $$('img[src^="data:image/svg+xml,"]'))
-      if (img.getAttribute("src").startsWith(placeholder))
-        observer.observe(img);
+  for (const img of $$('img[src^="data:image/svg+xml,"]'))
+    if (img.getAttribute("src").startsWith(placeholder))
+      observer.observe(img);
 }
 async function refreshRoots() {
   if (window.localFiles) {
@@ -170,7 +208,7 @@ async function sources() {
         )
         .join("") +
       btn("link", "folderPlus", "关联目录", "option on", "关联本机目录") +
-      '<p class="note">关联目录会建立本地索引并按需缓存缩略图。点击刷新图标扫描新增、修改及移走的文件。不会移动或改写原件。</p>',
+      '<p class="note">关联目录会建立本地索引并按需缓存缩略图。点击刷新图标扫描新增、修改及移走的文件。只有在回收站确认永久删除后，才会删除磁盘原件。</p>',
   );
 }
 window.localFiles?.progress((s) => {
@@ -228,6 +266,8 @@ function getPage() {
   const signature = JSON.stringify(q);
   if (lastQuery !== signature) {
     lastQuery = signature;
+    pageLanding = null;
+    restoreScroll = null;
     pageOffset = 0;
   }
   const key = signature + ":" + pageOffset;
@@ -249,6 +289,14 @@ function getPage() {
       shelf = result;
       displayKey = key;
       render();
+      if (pageLanding || restoreScroll !== null) {
+        edgeLock = performance.now() + 440;
+        main.scrollTop =
+          pageLanding === "end" ? main.scrollHeight : restoreScroll || 0;
+        lastY = main.scrollTop;
+        pageLanding = null;
+        restoreScroll = null;
+      }
     })
     .catch((e) => {
       console.error(e);
@@ -370,3 +418,158 @@ async function folderAction(act, v) {
   }
   return true;
 }
+
+// Move only in the direction of the user's scroll. Ignore the scroll events
+// created by swapping the wall and positioning the previous page at its end.
+let edgeLock = 0,
+  lastY = 0,
+  restoreScroll = null,
+  pageLanding = null;
+function turnEdge(direction) {
+  if (
+    !linked ||
+    !displayKey ||
+    !direction ||
+    active ||
+    dialog.open ||
+    !pop.hidden ||
+    selecting ||
+    selected.size ||
+    (aiBusy && !aiBackground) ||
+    route.page === "map" ||
+    !$("#pages") ||
+    performance.now() < edgeLock
+  )
+    return;
+  const atBoundary =
+    direction < 0
+      ? main.scrollTop <= 1
+      : main.scrollHeight - main.clientHeight - main.scrollTop <= 1;
+  if (
+    !atBoundary ||
+    (direction < 0 ? pageOffset === 0 : pageOffset + pageSize >= shelf.total)
+  )
+    return;
+  edgeLock = performance.now() + 440;
+  pageLanding = direction < 0 ? "end" : "start";
+  jumpPage(pageOffset / pageSize + 1 + direction);
+}
+function listenEdges() {
+  main.addEventListener(
+    "scroll",
+    () => {
+      const y = main.scrollTop,
+        delta = y - lastY;
+      lastY = y;
+      if (delta) turnEdge(Math.sign(delta));
+    },
+    { passive: true },
+  );
+  main.addEventListener(
+    "wheel",
+    (e) => {
+      if (
+        !e.ctrlKey &&
+        !e.target.closest("input,#atlas") &&
+        Math.abs(e.deltaY) > Math.abs(e.deltaX)
+      )
+        turnEdge(Math.sign(e.deltaY));
+    },
+    { passive: true },
+  );
+}
+
+let copying = false,
+  copyItems = [];
+async function copyFiles(rows, mode) {
+  if (copying || !rows.length) return;
+  copying = true;
+  const send = window.localFiles.copy;
+  let count = 0,
+    started = false;
+  try {
+    started = await send("begin", mode);
+    if (!started) return;
+    for (const p of rows) {
+      try {
+        if (!p.linked) {
+          for (const motion of p.live ? [false, true] : [false]) {
+            const blob = p.demo
+              ? await (await fetch(asset(p.demo))).blob()
+              : await original(p, motion);
+            if (!blob) throw Error("原件不可用");
+            await send("open", motion ? p.clipName : p.name);
+            const step = 4 * 1024 * 1024;
+            for (let i = 0; i < blob.size; i += step)
+              await send("chunk", await blob.slice(i, i + step).arrayBuffer());
+          }
+        }
+        await send("commit", p.linked ? { id: p.id, live: p.live } : null);
+        count++;
+      } catch (error) {
+        console.warn(error);
+        await send("reset");
+      }
+    }
+    await send("finish");
+    started = false;
+    notify(
+      (mode === "to" ? "已复制到目标文件夹 " : "已复制到剪贴板 ") +
+        count +
+        " 项" +
+        (rows.length > count ? " · 失败 " + (rows.length - count) + " 项" : ""),
+    );
+  } catch (e) {
+    console.warn(e);
+    notify("复制失败，请检查权限或选择「复制到…」");
+  } finally {
+    if (started) await send("abort").catch(() => {});
+    copying = false;
+  }
+}
+document.addEventListener("contextmenu", (e) => {
+  if (!window.localFiles?.copy || dialog.open || (aiBusy && !aiBackground))
+    return;
+  const cell = e.target.closest(".shot");
+  const item =
+    active && e.target.closest("#screen")
+      ? active
+      : cell
+        ? byId(cell.dataset.val)
+        : null;
+  if (!item) return;
+  e.preventDefault();
+  if (active) slide(false);
+  copyItems =
+    !active && selected.has(item.id)
+      ? visible.filter((p) => selected.has(p.id))
+      : [item];
+  pop.innerHTML =
+    "<strong>" +
+    copyItems.length +
+    " 个项目 · 原件</strong>" +
+    btn("copyFiles", null, "复制", "", "复制", "clipboard") +
+    btn("copyFiles", null, "复制到…", "", "复制到…", "to");
+  pop.hidden = false;
+  pop.style.left =
+    Math.max(8, Math.min(e.clientX, innerWidth - pop.offsetWidth - 8)) + "px";
+  pop.style.top =
+    Math.max(8, Math.min(e.clientY, innerHeight - pop.offsetHeight - 8)) + "px";
+});
+document.addEventListener("keydown", (e) => {
+  if (
+    !window.localFiles?.copy ||
+    dialog.open ||
+    e.target.closest("input,textarea,[contenteditable]") ||
+    !(e.ctrlKey || e.metaKey) ||
+    e.key.toLowerCase() !== "c" ||
+    (aiBusy && !aiBackground)
+  )
+    return;
+  const rows = active ? [active] : visible.filter((p) => selected.has(p.id));
+  if (rows.length) {
+    e.preventDefault();
+    pop.hidden = true;
+    copyFiles(rows, "clipboard");
+  }
+});

@@ -1,5 +1,5 @@
-0927e6f94db72517355519666dbfb5cce3ec62903bf51641d717d51f5177b8ff  Luma-1.0-Windows-x64.zip
-2eabb2e7e71f3ec2afc7b2644ed1df1b4d9466339f7e0c73e77287b0fe456bda  Luma-1.0-macOS-AppleSilicon.zip
-b830d2074b0a9e6013b7142ebab6280ab4ca3bdd2e349dbe7ce47cf3746fa971  Luma-1.0-macOS-Intel.zip
-bc02625d20b4daf122ebb3c8b67f470687a27422ae8c16bee21fe29331dba734  Luma-1.0-Linux-x64.tar.gz
-14116367b028d541118b5567311347a90aa49fdb520f897ca5f42e5feeae7ed1  Luma-1.0.html
+a4691880ef7ac837f8c0e30783c319c044418f3d4ee70ad4145fe3a1e93033fe  LumaPhotos-1.0.1-Linux-x64.deb
+7d72846941bda8da60e186b36399053dd31a916d5a2c9670bbe18794cd58073f  LumaPhotos-1.0.1-Linux-x64.rpm
+b312033cc4b8fe9ee345e14f9af582206417aa80e51d056e1470d3defe461878  LumaPhotos-1.0.1-macOS-AppleSilicon.pkg
+5717a3f0374d2753a58eddf638756d5b22df1652314f3c2ad0a29d3c2d89a773  LumaPhotos-1.0.1-macOS-Intel.pkg
+558ebeaeaf82692e070ffa46b35578913f108b4ead2fda7ca33e1a60eb2da9aa  LumaPhotos-1.0.1-Windows-x64-Setup.exe

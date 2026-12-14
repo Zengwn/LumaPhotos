@@ -59,10 +59,14 @@ Demo dates, locations, labels, album titles and people are fictional examples.
 
 Icons from Lucide (see vendor/lucide.LICENSE). Image metadata by exifr (see vendor/exifr.LICENSE).
 
-Luma 1.0 · Offline components
+Luma Photos 1.0.1 · Offline components
 - Face detection, landmarks and descriptors: @vladmandic/face-api 1.7.15 by Vladimir Mandic, based on face-api.js by Vincent Mühler (MIT). Model files from the same release, encoded in weights.js. https://github.com/vladmandic/face-api
 - TensorFlow.js and MobileNet v1 (1.0 / 224) with the ImageNet labels from @tensorflow-models/mobilenet 2.1.1. Copyright Google LLC, Apache 2.0. https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_1.0_224/model.json
 - World coastline geometry: world-atlas 2.0.2 from Natural Earth, 1:50m. Projected and split at the antimeridian. https://github.com/topojson/world-atlas
 - HEIF decoder: libheif-js 1.23.7, libheif. https://github.com/catdad-experiments/libheif-js/tree/v1.23.7 and https://github.com/strukturag/libheif
 - Desktop RAW decoder: libraw-wasm 1.6.0 by ybouane and contributors (ISC), based on LibRaw (LGPL 2.1). https://github.com/ybouane/LibRaw-Wasm and https://github.com/LibRaw/LibRaw
 - Library binaries in vendor/ can be replaced in the source tree before rebuilding. See license files in vendor/. Luma does not need the internet for inference, map rendering or media decoding.
+
+Offline place index · generated with tools/build-places.cjs
+- Prefecture polygons from cn-atlas 0.1.2 by Amll (ISC), https://github.com/BarbarossaWang/cn-atlas, derived from ruiduobao/shengshixian.com. Rounded coordinates and joined province names.
+- Settlement names, coordinates and regions from GeoNames (https://www.geonames.org/) via lutangar/cities.json 1.1.67, https://github.com/lutangar/cities.json, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/. Converted to grid cells with rounded coordinates. Nearby place names are estimates.

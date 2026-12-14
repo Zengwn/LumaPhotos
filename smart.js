@@ -347,6 +347,14 @@ const smart = (() => {
   }
   return { setup, predict, preview, raw };
 })();
+let aiBackground = false;
+function backgroundAI() {
+  aiBackground = true;
+  query.disabled = false;
+  document.body.classList.remove("analyzing");
+  $("#progress").classList.add("aiBackground");
+  $("#progress [data-do=backgroundAI]")?.remove();
+}
 let aiBusy = false,
   stopAI = false;
 function aiDialog() {
@@ -358,6 +366,10 @@ function aiDialog() {
       '<p class="note">默认分析当前视图中的照片' +
       (linked ? "（当前页）" : "") +
       '。模型随软件安装，不上传图像。人脸特征仅用于本轮比较，保存分组编号，不保存特征向量。</p><label><input id="sceneAI" type="checkbox" checked> 识别场景和物体</label><label><input id="faceAI" type="checkbox"> 按相似人脸自动分组</label><p class="note">每轮人脸分组独立编号，可能误判。可在照片信息面板中修正自动标签和分组。</p>' +
+      '<label><input type="checkbox" id="backgroundAI"> 整理时允许浏览和搜索</label>' +
+      (window.desktop?.analysisProgress
+        ? '<p class="note">切换到其他应用或最小化窗口后，整理会自动继续。关闭窗口会中断任务。</p>'
+        : "") +
       textbtn("forget", "清除当前视图的自动结果", "btn"),
     "analyze",
     "开始分析",
@@ -379,12 +391,21 @@ function cluster(v, centers, prefix) {
   }
   return "人物 " + prefix + "-" + String(hit + 1).padStart(2, "0");
 }
+async function reportAnalysis(value) {
+  try {
+    await window.desktop?.analysisProgress?.(value);
+  } catch (error) {
+    console.warn("无法更新系统任务状态", error);
+  }
+}
 async function analyze(clear = false) {
   if (importing || busyScan || aiBusy) return;
   let scenes = !clear && $("#sceneAI").checked,
     faces = !clear && $("#faceAI").checked;
   if (!clear && !scenes && !faces) return;
+  const taskRoot = linked;
   const entire = linked && !!$("#fullScan")?.checked;
+  const background = !!$("#backgroundAI")?.checked;
   dialog.close();
   let jobs = visible.filter((p) => !p.video);
   if (!entire && !jobs.length) return notify("请打开含照片的视图");
@@ -398,17 +419,21 @@ async function analyze(clear = false) {
   el.hidden = false;
   el.innerHTML =
     '<span id="aiState">正在准备本地模型…</span> ' +
+    textbtn("backgroundAI", "后台运行", "stop") +
     textbtn("stopAI", "停止", "stop");
   try {
     query.disabled = true;
     document.body.classList.add("analyzing");
+    if (background) backgroundAI();
+    await reportAnalysis(0);
     if (!clear) await smart.setup();
     let offset = 0,
+      lastPercent = 0,
       total = jobs.length;
     do {
       if (entire) {
         const block = await remote("page", {
-          root: linked,
+          root: taskRoot,
           filter: "image",
           limit: 100,
           offset,
@@ -429,7 +454,7 @@ async function analyze(clear = false) {
             p.analyzed = false;
           } else {
             const img = new Image();
-            img.src = p.linked ? await getPreview(p) : thumb(p);
+            img.src = await getPreview(p);
             await img.decode();
             const x = await smart.predict(img, scenes, faces);
             if (scenes) p.labels = x.labels;
@@ -439,11 +464,27 @@ async function analyze(clear = false) {
               ];
             p.analyzed = true;
           }
-          await save([p]);
+          if (p.linked) {
+            const patch = { id: p.id, mtime: p.mtime, analyzed: p.analyzed };
+            if (clear || scenes) patch.labels = p.labels;
+            if (clear || faces) patch.faces = p.faces;
+            await remote("analysis", patch);
+            for (const current of [
+              visible.find((v) => v.id === p.id),
+              sequence.find((v) => v.id === p.id),
+              active,
+            ])
+              if (current?.id === p.id) Object.assign(current, patch);
+          } else await save([p]);
           done++;
         } catch (e) {
           console.warn(e);
           fail++;
+        }
+        const percent = Math.floor(((done + fail) * 100) / total);
+        if (percent > lastPercent) {
+          lastPercent = percent;
+          await reportAnalysis(percent / 100);
         }
       }
       if (entire) observeThumbs();
@@ -459,12 +500,19 @@ async function analyze(clear = false) {
     console.error(e);
     notify("模型无法载入，请尝试兼容模式并重启应用");
   } finally {
+    await reportAnalysis(-1);
     document.body.classList.remove("analyzing");
     query.disabled = false;
     aiBusy = false;
+    aiBackground = false;
+    el.classList.remove("aiBackground");
     centers.length = 0;
     el.hidden = true;
     el.innerHTML = "";
+    if (linked) {
+      restoreScroll = main.scrollTop;
+      displayKey = "";
+    }
     render();
   }
 }

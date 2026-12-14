@@ -35,8 +35,9 @@ const textbtn = (act, title, cls = "btn", val = "") =>
 const uid = () => crypto.randomUUID(),
   asset = (id) => window.embedded?.[id] || "assets/" + id + ".jpg";
 const dateText = (d) => {
+  if (!d) return "日期未知";
   const [y, m, day] = d.split("-").map(Number);
-  return y + "年" + m + "月" + day + "日";
+  return y + "年" + (m ? m + "月" : "") + (day ? day + "日" : "");
 };
 const dateISO = (d) =>
   [
@@ -59,8 +60,15 @@ const byId = (id) =>
   visible.find((p) => p.id === id) ||
   sequence.find((p) => p.id === id) ||
   items.find((p) => p.id === id);
+function needsOrientation(p) {
+  return !p.video && !p.demo && !p.linked && p.orientation == null &&
+    /\.jpe?g$/i.test(p.name);
+}
 function thumb(p) {
-  if (p.linked) return placeholder + p.id;
+  if (p.linked || needsOrientation(p)) return placeholder + p.id;
+  return storedThumb(p);
+}
+function storedThumb(p) {
   if (p.demo) return asset(p.demo);
   if (typeof p.thumb === "string") return p.thumb;
   if (!thumbURLs.has(p.id)) thumbURLs.set(p.id, URL.createObjectURL(p.thumb));
@@ -113,6 +121,7 @@ let items = [],
   albums = [],
   db,
   prefs = {
+    nameMode: "system",
     theme: "light",
     gpu: "default",
     view: "flow",
@@ -201,6 +210,17 @@ async function save(arr = []) {
     arr = arr.filter((p) => !p.linked);
   }
   return write([config(), ...arr.map((p) => ["photos", p.id, p])]);
+}
+function applyName() {
+  const systemLanguage = window.desktop?.language || navigator.language;
+  const chinese =
+    prefs.nameMode === "zh" ||
+    (prefs.nameMode === "system" && /^zh(?:[-_]|$)/i.test(systemLanguage));
+  const label = chinese ? "光屿相册" : "Luma Photos";
+  document.title = label;
+  const brand = $("#appName");
+  brand.textContent = label;
+  brand.lang = chinese ? "zh-CN" : "en";
 }
 function applyTheme() {
   document.documentElement.classList.toggle(
@@ -377,6 +397,8 @@ function render() {
     '</h1><span class="count">' +
     subtitle +
     '</span></div><div class="actions">' +
+    (page === "trash" && (linked ? shelf.trashCount : trashCopies().length)
+      ? btn("emptyTrash","trash2","清空当前图库回收站","btn danger","清空回收站") : "") +
     (page === "album" ? btn("manage", "ellipsis", "相册管理") : "") +
     (category || page === "map"
       ? ""
@@ -473,18 +495,13 @@ function makeHero() {
     : [];
   if (!stories.length) {
     let buckets = new Map();
-    for (let p of visible.filter((p) => !p.video)) {
+    for (let p of visible.filter((p) => !p.video && p.date)) {
       let k = p.date.slice(0, 7);
       if (!buckets.has(k)) buckets.set(k, []);
       buckets.get(k).push(p);
     }
     stories = [...buckets.values()].slice(0, 5).map((arr) => ({
-      name:
-        arr[0].place ||
-        arr[0].date.slice(0, 4) +
-          " 年 " +
-          Number(arr[0].date.slice(5, 7)) +
-          " 月",
+      name: arr[0].place || dateText(arr[0].date.slice(0, 7)),
       cover: arr.find((p) => p.w > p.h) || arr[0],
       arr,
     }));
@@ -650,7 +667,7 @@ function batch() {
     ' 项</span><i class="rule"></i>' +
     (route.page === "trash"
       ? btn("restore", "undo2", "恢复", "", "恢复") +
-        (linked ? "" : textbtn("purge", "彻底删除", "danger"))
+        textbtn("purge", linked ? "删除原件" : "删除", "danger")
       : btn("likes", "heart", "批量收藏", "", allLiked ? "取消收藏" : "收藏") +
         btn("add", "album", "添加至相册", "", "加入相册") +
         btn("tag", "tag", "批量添加标签", "", "标签") +
@@ -698,6 +715,8 @@ function field(id, label, value = "", placeholder = "", type = "text") {
     id +
     '" type="' +
     type +
+    (type === "date" ? '" max="' + CaptureTime.today() : "") +
+    (type === "time" ? '" step="1' : "") +
     '" value="' +
     esc(value) +
     '" placeholder="' +
@@ -738,6 +757,22 @@ function settings() {
       ' 项<p class="note">媒体副本 ' +
       bytes(n.reduce((a, p) => a + p.size + (p.clipSize || 0), 0)) +
       "，含回收站</p></div></div>" +
+      '<div class="inset"><b>备份与恢复</b><p class="note">配置、相册、智能标签、人物分组及个人标注。仅导出数据，不含照片。备份含人名、位置和备注，请仅交给可信用户。</p><div class="row">' +
+      textbtn("makeBackup","导出备份","btn") + textbtn("loadBackup","恢复备份","btn") + '</div></div>' +
+      (n.some((p) => !p.timeSource && !p.trash)
+        ? textbtn("reviewDates", "校正旧版副本时间", "btn")
+        : "") +
+      option(
+        "nameMode",
+        "应用名称",
+        [
+          ["system", "跟随系统语言"],
+          ["zh", "光屿相册"],
+          ["en", "Luma Photos"],
+        ],
+        prefs.nameMode,
+      ) +
+      '<div class="note">仅切换窗口标题和侧栏名称，界面语言保持中文。版本 1.0.1</div>' +
       option(
         "theme",
         "外观",
@@ -807,19 +842,136 @@ function importDialog() {
         "option",
         "<div><b>整个文件夹</b><small>保留子目录的相对路径</small></div>",
       ) +
-      '<div class="note">选择文件或整个文件夹会导入到副本图库。关联目录仅读取原件。首次导入成功后自动隐藏示例图库。也可以把文件拖到窗口中。</div>',
+      '<div class="note">选择文件或整个文件夹会导入到副本图库。关联目录不复制原件。确认永久删除后才会删除磁盘文件。首次导入成功后自动隐藏示例图库。也可以把文件拖到窗口中。</div>',
   );
 }
-async function mediaInfo(file, small = true, streamUrl = "") {
-  const url =
-      streamUrl ||
-      URL.createObjectURL(await smart.preview(file, file.name, small)),
-    video =
-      file.type.startsWith("video/") ||
-      /\.(mp4|mov|webm|m4v|ogv)$/i.test(file.name);
-  const el = video ? document.createElement("video") : new Image();
+async function readCapture(name, file, video, modified, folder) {
+  let meta = {};
+  if (!video)
+    try {
+      meta =
+        (await exifr.parse(file, {
+          pick: [
+            "DateTimeOriginal",
+            "CreateDate",
+            "Orientation",
+            "Model",
+            "Make",
+            "latitude",
+            "longitude",
+            "GPSLatitude",
+            "GPSLongitude",
+            "GPSLatitudeRef",
+            "GPSLongitudeRef",
+          ],
+          gps: true,
+          translateValues: false,
+          reviveValues: false,
+        })) || {};
+    } catch {}
+  const movie =
+    video && file.slice ? await CaptureTime.forBlob(name, file) : null;
+  return {
+    meta,
+    captured: CaptureTime.resolve({ meta, name, movie, modified, folder }),
+  };
+}
+// Older copied blobs have no lastModified or edit flags. Show a review
+// before replacing any old date, and keep records without a reliable date.
+let corrections = [];
+async function reviewDates() {
+  modal(
+    "校正旧版副本时间",
+    '<div id="reviewProgress" class="note">正在读取本地副本…</div>',
+  );
+  const status = $("#reviewProgress"),
+    changes = [];
+  const legacy = items.filter((p) => !p.demo && !p.timeSource && !p.trash);
+  for (const [i, p] of legacy.entries()) {
+    if (!dialog.open || !status.isConnected) return;
+    status.textContent = "正在核对 " + (i + 1) + " / " + legacy.length;
+    const file = await read("media", p.id);
+    if (!file) continue;
+    const { captured } = await readCapture(
+      p.name,
+      file,
+      p.video,
+      p.modified,
+      p.folder,
+    );
+    if (
+      captured &&
+      (captured.date !== p.date || captured.time.slice(0, 5) !== p.time)
+    )
+      changes.push({ p, captured });
+  }
+  if (!dialog.open || !status.isConnected) return;
+  corrections = changes;
+  if (!changes.length) {
+    modal(
+      "校正旧版副本时间",
+      '<p class="note">没有发现需要校正的副本。无法从元数据或文件名确定日期的项目已保留原记录。</p>',
+    );
+    return;
+  }
+  modal(
+    "校正旧版副本时间",
+    '<p class="note">旧版未记录手动改期。请勾选需要更新的项目，未选中的日期将保留。原文件不会改变。</p><label><input type="checkbox" id="allDates"> 全选（' +
+      changes.length +
+      ' 项）</label><div class="corrections">' +
+      changes
+        .map(
+          ({ p, captured: c }, i) =>
+            '<label><input type="checkbox" data-correction="' +
+            i +
+            '"> ' +
+            esc(p.name) +
+            '<br><span class="note">' +
+            esc(p.date + " " + p.time) +
+            " → " +
+            esc(c.date + " " + c.time) +
+            " · " +
+            CaptureTime.labels[c.timeSource] +
+            "</span></label>",
+        )
+        .join("") +
+      "</div>",
+    "applyDates",
+    "更新所选时间",
+  );
+  $("#allDates").onchange = (e) =>
+    $$("[data-correction]").forEach((el) => (el.checked = e.target.checked));
+}
+const orientationLabel = [
+  "", "", "水平镜像", "旋转 180°", "垂直镜像", "沿主对角线翻转",
+  "顺时针旋转 90°", "沿副对角线翻转", "逆时针旋转 90°",
+];
+async function photoOrientation(blob) {
   try {
-    await new Promise((ok, fail) => {
+    const value = await exifr.orientation(blob);
+    return Number.isInteger(value) && value >= 1 && value <= 8 ? value : 1;
+  } catch {
+    return 1;
+  }
+}
+async function mediaInfo(file, small = true, streamUrl = "") {
+  const video = file.type.startsWith("video/") ||
+    /\.(mp4|mov|webm|m4v|ogv)$/i.test(file.name);
+  const preview = streamUrl ? null : await smart.preview(file, file.name, small);
+  const { meta, captured } = await readCapture(
+    file.name, file, video, file.lastModified,
+    file.webkitRelativePath?.split("/").slice(0, -1).join("/"),
+  );
+  // A RAW/HEIF decoder can return a new image with its orientation baked in.
+  // Never apply the original camera tag again to that preview.
+  const orientation = video ? 1 : preview !== file
+    ? await photoOrientation(preview)
+    : orientationLabel[meta.Orientation] ? meta.Orientation : 1;
+  const bitmap = await renderer.upright(preview, orientation);
+  const url = streamUrl || (!bitmap && URL.createObjectURL(preview));
+  const el = bitmap || (video ? document.createElement("video") : new Image());
+  try {
+    if (!bitmap) await new Promise((ok, fail) => {
       const timer = setTimeout(() => fail(Error("无法解码")), 20000);
       el[video ? "onloadeddata" : "onload"] = () => {
         clearTimeout(timer);
@@ -836,32 +988,9 @@ async function mediaInfo(file, small = true, streamUrl = "") {
       }
       el.src = url;
     });
-    const w = el.videoWidth || el.naturalWidth,
-      h = el.videoHeight || el.naturalHeight;
+    const w = el.videoWidth || el.naturalWidth || el.width,
+      h = el.videoHeight || el.naturalHeight || el.height;
     if (!w || !h) throw Error("无画面");
-    let meta = {};
-    if (!video)
-      try {
-        meta =
-          (await exifr.parse(file, {
-            pick: [
-              "DateTimeOriginal",
-              "CreateDate",
-              "Model",
-              "Make",
-              "latitude",
-              "longitude",
-              "GPSLatitude",
-              "GPSLongitude",
-              "GPSLatitudeRef",
-              "GPSLongitudeRef",
-            ],
-            gps: true,
-          })) || {};
-      } catch {}
-    let date = meta.DateTimeOriginal || meta.CreateDate;
-    if (!(date instanceof Date) || !Number.isFinite(+date))
-      date = new Date(file.lastModified || Date.now());
     const canvas = document.createElement("canvas"),
       k = Math.min(1, 650 / Math.max(w, h));
     canvas.width = Math.max(1, w * k);
@@ -882,24 +1011,23 @@ async function mediaInfo(file, small = true, streamUrl = "") {
       video,
       duration:
         Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"),
-      date: dateISO(date),
-      time: date.toTimeString().slice(0, 5),
+      ...(captured || CaptureTime.unknown()),
+      modified: file.lastModified,
       camera: [meta.Make, meta.Model].filter(Boolean).join(" "),
-      place:
-        Number.isFinite(meta.latitude) && Number.isFinite(meta.longitude)
-          ? meta.latitude.toFixed(3) + ", " + meta.longitude.toFixed(3)
-          : "",
+      place: Places.locate(meta.latitude, meta.longitude),
       lat: meta.latitude ?? null,
       lon: meta.longitude ?? null,
       added: Date.now(),
       w,
       h,
+      orientation,
       thumb,
       people: [],
       tags: [],
     };
   } finally {
-    if (!streamUrl) URL.revokeObjectURL(url);
+    bitmap?.close();
+    if (url && !streamUrl) URL.revokeObjectURL(url);
     if (video) {
       el.removeAttribute("src");
       el.load();
@@ -1085,6 +1213,7 @@ function release() {
   renderer.release();
   if (mediaUrl) URL.revokeObjectURL(mediaUrl);
   mediaUrl = null;
+  source?.close?.();
   source = null;
 }
 function exitViewer() {
@@ -1170,7 +1299,7 @@ async function show(id, side = "") {
     btn("details", "info", "信息", "icon " + (side === "info" ? "on" : "")) +
     btn("download", "download", "导出原件") +
     (p.trash
-      ? btn("restore", "undo2", "恢复")
+      ? btn("restore", "undo2", "恢复") + btn("purge","trash2",linked ? "删除原件" : "删除","icon danger")
       : btn("add", "album", "加入相册") +
         btn("trash", "trash2", "移入回收站")) +
     "</div></div>" +
@@ -1196,7 +1325,7 @@ async function show(id, side = "") {
       )
       .join("") +
     "</div>";
-  if (linked) observeThumbs();
+  observeThumbs();
   if (side === "info")
     $(".panel").innerHTML =
       "<h3>" +
@@ -1208,14 +1337,29 @@ async function show(id, side = "") {
       '<br><span id="dims"></span> ' +
       esc(p.camera) +
       "</div>" +
-      field("date", "拍摄日期", p.date, "", "date") +
+      field(
+        "date",
+        "拍摄日期" + (p.date?.length === 10 ? "" : " · " + dateText(p.date)),
+        p.date?.length === 10 ? p.date : "",
+        "",
+        "date",
+      ) +
+      field("clock", "拍摄时刻", p.time || "", "", "time") +
+      '<div class="note" id="timeOrigin">时间来源 · ' +
+      esc(
+        CaptureTime.labels[p.timeSource] || (p.demo ? "示例数据" : "旧版记录"),
+      ) +
+      (p.time ? "" : " · 仅日期") +
+      "</div>" +
       field("location", "地点", p.place) +
+      "<details><summary>查看或修改坐标</summary>" +
       field(
         "gps",
         "经纬度 · 纬度在前",
         coord(p)?.join(", ") || "",
         "例如 31.23, 121.47",
       ) +
+      "</details>" +
       field("people", "人物", p.people.join("，"), "多人用逗号分隔") +
       field("tags", "标签", p.tags.join("，"), "多个标签用逗号分隔") +
       (p.analyzed
@@ -1255,7 +1399,22 @@ async function show(id, side = "") {
     const preview =
       blob && !p.video && !motion ? await smart.preview(blob, p.name) : blob;
     if (seq !== viewerSeq) return;
-    const url = p.demo
+    const orientation = preview && !p.video && !motion
+      ? await photoOrientation(preview) : 1;
+    if (seq !== viewerSeq) return;
+    const editing = side === "edit" || p.adj;
+    const keepNative = !editing && (/\.(gif|webp|avif|png)$/i.test(p.name) ||
+      p.w * p.h > 16000000);
+    let bitmap = keepNative ? null : await renderer.upright(preview, orientation);
+    if (bitmap && !editing && bitmap.width * bitmap.height > 16000000) {
+      bitmap.close();
+      bitmap = null;
+    }
+    if (seq !== viewerSeq) {
+      bitmap?.close();
+      return;
+    }
+    const url = bitmap ? null : p.demo
       ? asset(p.demo)
       : stream
         ? sourceUrl(p, motion)
@@ -1269,15 +1428,17 @@ async function show(id, side = "") {
       $("#loading").remove();
       video.play().catch(() => {});
     } else {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      if (seq !== viewerSeq) return;
+      const img = bitmap || new Image();
+      if (!bitmap) {
+        img.src = url;
+        await img.decode();
+        if (seq !== viewerSeq) return;
+      }
       source = img;
       $("#loading").remove();
       if (
-        side === "edit" ||
-        p.adj ||
+        bitmap ||
+        editing ||
         (!/\.(gif|webp|avif|png)$/i.test(p.name) &&
           img.naturalWidth * img.naturalHeight <= 16000000 &&
           renderer.hardware(prefs.gpu))
@@ -1289,9 +1450,12 @@ async function show(id, side = "") {
         transform();
       }
     }
-    if ($("#dims"))
-      $("#dims").textContent =
-        (p.w || source?.naturalWidth) + " × " + (p.h || source?.naturalHeight);
+    if ($("#dims")) {
+      const w = source?.naturalWidth || source?.width || p.w;
+      const h = source?.naturalHeight || source?.height || p.h;
+      $("#dims").textContent = (w && h ? w + " × " + h : "") +
+        (orientationLabel[orientation] ? " · EXIF " + orientationLabel[orientation] : "");
+    }
   } catch (e) {
     if (seq === viewerSeq && $("#loading"))
       $("#loading").textContent = "无法加载此文件";
@@ -1304,7 +1468,11 @@ function download(url, name) {
   a.download = name;
   a.click();
 }
+dialog.addEventListener("cancel", e => {
+  if (deletingTrash) e.preventDefault();
+});
 async function action(el) {
+  if (deletingTrash) return;
   const act = el.dataset.do,
     v = el.dataset.val,
     a = albums.find((a) => a.id === route.key);
@@ -1329,7 +1497,30 @@ async function action(el) {
     notify("请先选择照片");
     return;
   }
-  if (aiBusy && act !== "stopAI") {
+  if (act === "backgroundAI" && aiBusy) return backgroundAI();
+  if (
+    aiBusy &&
+    [
+      "ai",
+      "analyze",
+      "link",
+      "unlink",
+      "unlinkYes",
+      "scan",
+      "import",
+      "trash",
+      "purge",
+      "emptyTrash",
+      "restore",
+      "refresh",
+      "authorize",
+      "metadata",
+      "forget",
+      "readGPS",
+    ].includes(act)
+  )
+    return notify("整理中，可继续浏览和搜索，或先停止整理");
+  if (aiBusy && !aiBackground && act !== "stopAI") {
     notify("请等待智能整理结束，或点击停止");
     return;
   }
@@ -1347,6 +1538,8 @@ async function action(el) {
   )
     return folderAction(act, v);
   switch (act) {
+    case "copyFiles":
+      return copyFiles(copyItems, v);
     case "ai":
       if (busyScan || importing) {
         notify("请等待导入或扫描完成");
@@ -1457,12 +1650,36 @@ async function action(el) {
       openViewer(cover.id, [cover, ...arr.filter((p) => p !== cover)], true);
       break;
     }
+    case "reviewDates":
+      await reviewDates();
+      break;
+    case "applyDates": {
+      const chosen = Array.from(
+        $$("[data-correction]:checked"),
+        (el) => corrections[Number(el.dataset.correction)],
+      );
+      if (!chosen.length) {
+        notify("请先勾选要更新的副本");
+        return;
+      }
+      await save(chosen.map(({ p, captured }) => ({ ...p, ...captured })));
+      chosen.forEach(({ p, captured }) => Object.assign(p, captured));
+      corrections = [];
+      dialog.close();
+      render();
+      notify("已校正 " + chosen.length + " 项");
+      break;
+    }
+    case "makeBackup":
+    case "loadBackup":
+      return userBackup.start(act);
     case "settings":
       settings();
       break;
     case "apply": {
       const demo = $("#demo").checked;
       Object.assign(prefs, {
+        nameMode: $("#nameMode").value,
         gpu: $("#gpu").value,
         theme: $("#theme").value,
         memories: $("#memories").checked,
@@ -1470,6 +1687,7 @@ async function action(el) {
       });
       await save();
       dialog.close();
+      applyName();
       renderer.info(prefs.gpu);
       go("all");
       break;
@@ -1547,33 +1765,9 @@ async function action(el) {
       break;
     }
     case "purge":
-      modal(
-        "彻底删除 " + arr.length + " 项？",
-        "<p>将永久删除图库中的副本及其编辑信息，磁盘上的源文件不受影响。此操作无法撤销。</p>",
-        "destroy",
-        "彻底删除",
-      );
-      break;
-    case "destroy":
-      albums.forEach((a) => (a.ids = a.ids.filter((id) => !selected.has(id))));
-      await write([
-        config(),
-        ...arr.flatMap((p) => [
-          ["photos", p.id],
-          ["media", p.id],
-          ["media", p.id + ":live"],
-        ]),
-      ]);
-      for (let id of selected) {
-        if (thumbURLs.has(id)) {
-          URL.revokeObjectURL(thumbURLs.get(id));
-          thumbURLs.delete(id);
-        }
-      }
-      items = items.filter((p) => !selected.has(p.id));
-      dialog.close();
-      finish();
-      break;
+      return requestRemoval(arr);
+    case "emptyTrash":
+      return requestRemoval([],true);
     case "tag":
       modal(
         "为 " + ids.length + " 项添加标签",
@@ -1697,6 +1891,18 @@ async function action(el) {
       break;
     }
     case "metadata": {
+      const chosenDate =
+        $("#date").value ||
+        (active.date?.length === 10 ? null : active.date || "");
+      if (
+        chosenDate === null ||
+        CaptureTime.future(chosenDate) ||
+        !$("#date").reportValidity() ||
+        !$("#clock").reportValidity()
+      )
+        return notify("请填写有效日期，不能晚于今天");
+      if (chosenDate.length !== 10 && $("#clock").value)
+        return notify("请先补全拍摄日期");
       const raw = $("#gps").value.trim(),
         c = raw.split(/[,，]/).map(Number);
       if (
@@ -1709,16 +1915,31 @@ async function action(el) {
         notify("请填写有效的纬度和经度");
         return;
       }
+      const place = Places.edit(
+        active,
+        $("#location").value.trim(),
+        raw ? c[0] : null,
+        raw ? c[1] : null,
+      );
       active.lat = raw ? c[0] : null;
       active.lon = raw ? c[1] : null;
       if ($("#autoTags")) {
         active.labels = list($("#autoTags").value);
         active.faces = list($("#autoFaces").value);
       }
-      if (!$("#date").value) return;
+
+      const clock = $("#clock").value;
+      const normalized = (t) => (t?.length === 5 ? t + ":00" : t || "");
+      if (
+        chosenDate !== active.date ||
+        normalized(clock) !== normalized(active.time)
+      ) {
+        active.timeSource = "manual";
+        active.time = normalized(clock);
+      }
       Object.assign(active, {
-        date: $("#date").value,
-        place: $("#location").value.trim(),
+        date: chosenDate,
+        place,
         people: list($("#people").value),
         tags: list($("#tags").value),
         note: $("#note").value.trim(),
@@ -1761,7 +1982,8 @@ async function action(el) {
       break;
     }
     case "export": {
-      const name = active.name.replace(/\.[^.]+$/, "") + "-Luma.png";
+      const name =
+        active.name.replace(/\.[^.]+$/, "") + "-" + document.title + ".png";
       $("#screen canvas")?.toBlob((blob) => {
         if (!blob) return notify("导出失败");
         const url = URL.createObjectURL(blob);
@@ -1773,7 +1995,12 @@ async function action(el) {
   }
 }
 document.addEventListener("click", (e) => {
-  if (aiBusy && !e.target.closest('[data-do="stopAI"]')) return;
+  if (
+    aiBusy &&
+    !aiBackground &&
+    !e.target.closest('[data-do="stopAI"],[data-do="backgroundAI"]')
+  )
+    return;
   const el = e.target.closest("[data-do]");
   if (
     innerWidth <= 760 &&
@@ -1840,7 +2067,7 @@ document.addEventListener("keydown", (e) => {
       dialog.querySelector(".primary")?.click();
     return;
   }
-  if (aiBusy) {
+  if (aiBusy && !aiBackground) {
     if (e.key === "Escape") stopAI = true;
     return;
   }
@@ -1926,6 +2153,7 @@ window.onresize = () => {
 };
 matchMedia("(prefers-color-scheme:dark)").onchange = applyTheme;
 async function start() {
+  listenEdges();
   if (innerWidth <= 760) document.body.classList.add("fold");
   if (/Mac/.test(navigator.platform)) $("kbd").textContent = "⌘ K";
   $("#mag").innerHTML = icon("search");
@@ -1935,6 +2163,32 @@ async function start() {
     Object.assign(prefs, state.prefs);
     albums = state.albums;
     items = await read("photos");
+    const repaired = [];
+    for (const p of items) {
+      if (p.demo) continue;
+      const bad = CaptureTime.future(p.date) || CaptureTime.invalidDeviceDate(p);
+      // Unmarked legacy dates may be manual. They still use reviewDates().
+      const folder = (bad || (p.timeSource && p.timeSource !== "manual" &&
+        p.timeSource !== "folder")) && CaptureTime.folderDate(p.folder);
+      if (folder) {
+        Object.assign(p, folder);
+        repaired.push(p);
+      } else if (bad) {
+        const file = await read("media", p.id);
+        const fresh = file
+          ? (await readCapture(p.name, file, p.video, p.modified, p.folder))
+              .captured
+          : CaptureTime.resolve({
+              name: p.name,
+              folder: p.folder,
+              modified: p.modified,
+            });
+        Object.assign(p, fresh || CaptureTime.unknown());
+        repaired.push(p);
+      }
+      if (Places.refresh(p)) repaired.push(p);
+    }
+    if (repaired.length) await save([...new Set(repaired)]);
   } else {
     items = demoData();
     albums = ["山野漫游", "海岛假日", "春日京都"].map((name) => ({
@@ -1945,6 +2199,7 @@ async function start() {
     }));
     await save(items);
   }
+  applyName();
   try {
     await refreshRoots();
     linked = roots.some((r) => r.id === prefs.root) ? prefs.root : 0;

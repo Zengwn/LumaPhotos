@@ -1,7 +1,10 @@
-// Directory catalog: a worker owns SQLite and never opens an original for writing.
+// Only an explicitly confirmed trash plan may remove files.
 const { DatabaseSync } = require("node:sqlite"),
   fs = require("node:fs"),
   path = require("node:path");
+const CaptureTime = require("./capture-time.js");
+const DATE_RULES = 3;
+const Places = require("./places.js");
 const exif = require("./vendor/exifr.js");
 const { parentPort, workerData } = require("node:worker_threads");
 const video = /\.(mov|mp4|m4v|webm|ogv)$/i,
@@ -58,12 +61,6 @@ function catalog(file, send = () => {}) {
     ]
       .join(" ")
       .toLowerCase();
-  const iso = (d) =>
-    [
-      d.getFullYear(),
-      String(d.getMonth() + 1).padStart(2, "0"),
-      String(d.getDate()).padStart(2, "0"),
-    ].join("-");
   function add(dir) {
     let base = fs.realpathSync(dir);
     if (!fs.statSync(base).isDirectory()) throw Error("目录不可用");
@@ -88,6 +85,7 @@ function catalog(file, send = () => {}) {
   }
   let scanning = false,
     cancelled = false;
+  const trash = require("./trash.cjs").trashStore(db, resolve, () => scanning);
   async function scan(root) {
     if (scanning) throw Error("已有扫描任务");
     const base = getRoot(root);
@@ -104,7 +102,7 @@ function catalog(file, send = () => {}) {
       errors: 0,
     };
     const old = stmt(
-      "SELECT id,mtime,size,live,present,meta FROM media WHERE root=? AND relative=?",
+      "SELECT id,mtime,size,live,present,meta,lat,lon FROM media WHERE root=? AND relative=?",
     );
     const upsert =
       stmt(`INSERT INTO media(root,relative,mtime,size,stamp,added,vid,live,lat,lon,meta,terms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
@@ -174,9 +172,12 @@ function catalog(file, send = () => {}) {
             const file = path.join(base, rel),
               stat = fs.statSync(file),
               prev = old.get(root, rel),
+              previous = prev ? JSON.parse(prev.meta) : {},
               live = pairs.has(name) ? path.join(dir, pairs.get(name)) : null;
             if (
-              prev &&
+              previous.timeSource &&
+              previous.rules === DATE_RULES &&
+              !CaptureTime.future(previous.date) &&
               prev.mtime === stat.mtimeMs &&
               prev.size === stat.size &&
               prev.live === live
@@ -193,6 +194,7 @@ function catalog(file, send = () => {}) {
                   meta =
                     (await exif.parse(head, {
                       gps: true,
+                      reviveValues: false,
                       pick: [
                         "DateTimeOriginal",
                         "CreateDate",
@@ -209,27 +211,70 @@ function catalog(file, send = () => {}) {
                   fs.closeSync(fd);
                 }
               }
-              let date = meta.DateTimeOriginal || meta.CreateDate;
-              if (!(date instanceof Date) || !Number.isFinite(+date))
-                date = stat.mtime;
-              let lat = meta.latitude ?? null,
-                lon = meta.longitude ?? null;
-              const previous = prev ? JSON.parse(prev.meta) : {};
+              let movie = null;
+              if (/\.(mov|mp4|m4v)$/i.test(name)) {
+                const fd = fs.openSync(file, "r");
+                try {
+                  movie = await CaptureTime.movieDate(
+                    name,
+                    stat.size,
+                    (offset, n) => {
+                      const b = Buffer.alloc(n);
+                      return b.subarray(0, fs.readSync(fd, b, 0, n, offset));
+                    },
+                  );
+                } finally {
+                  fs.closeSync(fd);
+                }
+              }
+              // v1.0 only allowed editing the date. Protect dates that differ
+              // from its automatic EXIF-or-mtime rule during first refresh.
+              const legacyManual =
+                prev &&
+                !previous.timeSource &&
+                previous.date !==
+                  CaptureTime.legacyAutoDate(meta, prev.mtime);
+              const captured =
+                (previous.timeSource === "manual" || legacyManual) &&
+                !CaptureTime.future(previous.date)
+                  ? {
+                      date: previous.date,
+                      time: previous.time || "",
+                      timeSource: "manual",
+                    }
+                  : CaptureTime.resolve({
+                      meta,
+                      name,
+                      movie,
+                      folder: path.join(path.basename(base), dir),
+                      modified: stat.mtimeMs,
+                      created: stat.birthtimeMs > 0 ? stat.birthtimeMs : null,
+                    }) || CaptureTime.unknown();
+              const unchanged =
+                prev && prev.mtime === stat.mtimeMs && prev.size === stat.size;
+              let lat = unchanged ? prev.lat : (meta.latitude ?? null),
+                lon = unchanged ? prev.lon : (meta.longitude ?? null);
               const p = {
+                ...previous,
                 name,
                 folder: dir || path.basename(base),
-                date: iso(date),
-                time: date.toTimeString().slice(0, 5),
+                ...captured,
+                rules: DATE_RULES,
                 tags: previous.tags || [],
                 people: previous.people || [],
                 note: previous.note || "",
-                place:
-                  previous.place ||
-                  (lat != null && lon != null
-                    ? lat.toFixed(3) + ", " + lon.toFixed(3)
-                    : ""),
+                place: previous.place || "",
                 camera: [meta.Make, meta.Model].filter(Boolean).join(" "),
               };
+              const geo = { lat, lon, place: p.place };
+              if (
+                !unchanged &&
+                prev &&
+                p.place === Places.locate(prev.lat, prev.lon)
+              )
+                geo.place = "";
+              Places.refresh(geo);
+              p.place = geo.place;
               pending.push({
                 rel,
                 params: [
@@ -270,6 +315,18 @@ function catalog(file, send = () => {}) {
       db.exec("DELETE FROM seen");
     }
   }
+  function analysis(p) {
+    const row = rowById.get(key(p.id));
+    if (!row?.present || row.mtime !== p.mtime) throw Error("照片已变化");
+    const m = JSON.parse(row.meta);
+    for (const k of ["labels", "faces", "analyzed"])
+      if (p[k] !== undefined) m[k] = p[k];
+    stmt("UPDATE media SET meta=?, terms=? WHERE id=?").run(
+      JSON.stringify(m),
+      terms(m),
+      row.id,
+    );
+  }
   function update(items) {
     const amend = stmt(
       "UPDATE media SET stamp=?,meta=?,terms=?,fav=?,trash=?,lat=?,lon=? WHERE id=?",
@@ -280,6 +337,15 @@ function catalog(file, send = () => {}) {
         const row = rowById.get(key(p.id));
         if (!row || row.mtime !== p.mtime) throw Error("照片已变化，请刷新");
         const m = JSON.parse(row.meta);
+        if (p.trash && !row.trash) {
+          try { m.trashIdentity = trash.identity(row); }
+          catch { m.trashIdentity = null; }
+        } else if (!p.trash) delete m.trashIdentity;
+        if (CaptureTime.future(p.date)) throw Error("请先刷新并核对拍摄日期");
+        if (p.date !== m.date || (p.time !== undefined && p.time !== m.time)) {
+          m.timeSource = "manual";
+          m.time = p.time ?? m.time;
+        }
         for (const k of [
           "tags",
           "people",
@@ -334,7 +400,7 @@ function catalog(file, send = () => {}) {
     if (query.live) where.push("live IS NOT NULL");
     if (query.year) {
       where.push("stamp BETWEEN ? AND ?");
-      args.push(query.year + "-01", query.year + "-13");
+      args.push(String(query.year), query.year + "-13");
     }
     if (query.months?.length) {
       where.push(
@@ -424,7 +490,40 @@ function catalog(file, send = () => {}) {
         dir +
         " LIMIT ? OFFSET ?",
     ).all(...args, limit, offset);
-    return { total, rows: rows.map(data) };
+    const trashCount = page === "trash"
+      ? stmt("SELECT count(*) n FROM media WHERE root=? AND present=1 AND trash>0").get(root).n
+      : undefined;
+    return { total, rows: rows.map(data), trashCount };
+  }
+  // Compute a content key in bounded memory. Neither paths nor item IDs
+  // are trusted when applying another user's backup.
+  function backupPage({after=0}) {
+    const hash = bytes => require("node:crypto").createHash("sha256").update(bytes).digest("hex");
+    const rows = stmt("SELECT * FROM media WHERE id>? ORDER BY id LIMIT 64").all(after);
+    return rows.map(row=>{
+      const p=data(row);
+      try {
+        const fd=fs.openSync(resolve(p.id),"r");
+        try {
+          const check=()=>{
+            const s=fs.fstatSync(fd);
+            if (!s.size || s.size!==row.size || s.mtimeMs!==row.mtime) throw Error("请刷新");
+          };
+          check();
+          const buf=Buffer.allocUnsafe(Math.min(row.size,4194304));
+          let parts="";
+          for(let i=0;i<row.size;i+=buf.length) {
+            const n=Math.min(buf.length,row.size-i);
+            if(fs.readSync(fd,buf,0,n,i)!==n)throw Error("短读");
+            parts+=hash(buf.subarray(0,n));
+          }
+          check();
+          p.digest=hash(parts);
+        } finally {fs.closeSync(fd);}
+      } catch {p.digest=null;}
+      delete p.trashIdentity;
+      return p;
+    });
   }
   function remove(root) {
     if (scanning) throw Error("扫描中");
@@ -432,10 +531,14 @@ function catalog(file, send = () => {}) {
   }
   return {
     db,
+    backupPage,
+    prepareTrash: trash.prepareTrash,
+    commitTrash: trash.commitTrash,
     add,
     roots,
     scan,
     update,
+    analysis,
     page,
     resolve,
     remove,

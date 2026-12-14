@@ -16,11 +16,70 @@ function coord(p) {
     c = p.place.split(",").map(Number);
   return c && Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180 ? c : null;
 }
+// Count photos in a 25 km neighbourhood, independent of viewport and zoom.
+// Unit-sphere coordinates avoid a discontinuity at the date line.
+const wrapLon = a => ((a + 540) % 360 + 360) % 360 - 180;
+let atlasView;
+function photoFocus(marks, w, h, base) {
+  const rad=Math.PI/180, radius=2*Math.sin(25/12742);
+  const bins=new Map();
+  const points=marks.map(m=>{
+    const lat=m.y*rad, lon=m.x*rad, c=Math.cos(lat);
+    const xyz=[c*Math.cos(lon),c*Math.sin(lon),Math.sin(lat)];
+    const cell=xyz.map(t=>Math.floor(t/radius));
+    const key=cell.join();
+    if(!bins.has(key))bins.set(key,[]);
+    const p={m,xyz,cell};
+    bins.get(key).push(p);
+    return p;
+  });
+  let best=0, winner, neighbours;
+  const sampled=new Set();
+  for(const p of points){
+    // Bound the number of centres tested in very large mobile libraries.
+    if(points.length>2000){
+      const key=p.xyz.map(t=>Math.round(t*10/radius)).join();
+      if(sampled.has(key))continue;
+      sampled.add(key);
+    }
+    const [i,j,k]=p.cell, [a,b,c]=p.xyz;
+    let total=0;
+    const near=[];
+    for(let x=i-1;x<=i+1;x++)for(let y=j-1;y<=j+1;y++)for(let z=k-1;z<=k+1;z++){
+      const group=bins.get([x,y,z].join());
+      if(!group)continue;
+      for(const q of group){
+        const [u,v,t]=q.xyz;
+        if((a-u)**2+(b-v)**2+(c-t)**2<=radius**2){
+          near.push(q.m);
+          total+=q.m.arr.length;
+        }
+      }
+    }
+    if(total>best || (total===best && p.m.arr.length>winner.arr.length)){
+      best=total; winner=p.m; neighbours=near;
+    }
+  }
+  let x=0,y=0,dx=0,dy=0;
+  for(const m of neighbours){
+    x+=wrapLon(m.x-winner.x)*m.arr.length;
+    y+=m.y*m.arr.length;
+  }
+  x=wrapLon(winner.x+x/best); y/=best;
+  for(const m of neighbours){
+    dx=Math.max(dx,Math.abs(wrapLon(m.x-x)));
+    dy=Math.max(dy,Math.abs(m.y-y));
+  }
+  const s=Math.max(base,Math.min(base*(neighbours.length===1?16:32),
+    w*.32/(dx||.0001),h*.34/(dy||.0001)));
+  return {x,y,s};
+}
 function atlas() {
   visible = visible.filter(coord);
   $("#heading .count").textContent =
     visible.length + " 项有坐标" + (linked ? " · 本页" : "");
   if (!visible.length) {
+    atlasView = null;
     $("#wall").innerHTML =
       '<div class="empty">' +
       icon("map") +
@@ -39,6 +98,7 @@ function atlas() {
     '<section id="atlas"><canvas></canvas><div class="zoomers">' +
     btn("mapPlus", "plus", "放大地图") +
     btn("mapMinus", "minus", "缩小地图") +
+    btn("mapFocus", "mapPin", "聚焦照片最密集处") +
     btn("mapReset", "maximize", "世界全图") +
     '</div><span>离线海岸线 · Natural Earth</span></section><div class="day"><h2>拍摄足迹</h2><span>' +
     marks.length +
@@ -53,14 +113,10 @@ function atlas() {
           '<img loading="lazy" alt="" src="' +
             thumb(arr[0]) +
             '"><b>' +
-            esc(arr[0].place || y.toFixed(3) + ", " + x.toFixed(3)) +
+            esc(arr[0].place || Places.locate(y,x) || "未识别地点") +
             "</b><span>" +
             arr.length +
-            " 项　" +
-            y.toFixed(2) +
-            "°, " +
-            x.toFixed(2) +
-            "°</span>",
+            " 项</span>",
           i,
         ),
       )
@@ -75,10 +131,11 @@ function atlas() {
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   const base = Math.min(w / 360, h / 180);
-  let x = 0,
-    y = 0,
-    s = base,
-    drag;
+  const home = photoFocus(marks,w,h,base);
+  const signature=marks.map(m=>[m.x,m.y,m.arr.length].join()).join(";");
+  const saved=atlasView?.route===route && atlasView.signature===signature;
+  let x=saved?atlasView.x:home.x, y=saved?atlasView.y:home.y,
+    s=saved?atlasView.zoom*base:home.s, drag;
   const land = new Path2D();
   for (const poly of coast) {
     for (let j = 0; j < poly.length; j++) {
@@ -88,6 +145,8 @@ function atlas() {
     land.closePath();
   }
   function draw() {
+    x=wrapLon(x);
+    atlasView={route,signature,x,y,zoom:s/base};
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.save();
@@ -110,14 +169,20 @@ function atlas() {
     ctx.fillStyle = document.documentElement.classList.contains("dark")
       ? "#485c70"
       : "#f8fbfd";
-    ctx.fill(land, "evenodd");
+
     ctx.strokeStyle = "#8aaed176";
-    ctx.stroke(land);
+    for (const shift of (s===base?[0]:[-360,0,360])) {
+      ctx.save();
+      ctx.translate(shift,0);
+      ctx.fill(land,"evenodd");
+      ctx.stroke(land);
+      ctx.restore();
+    }
     ctx.restore();
     box.querySelectorAll(".marker").forEach((n) => n.remove());
     const sets = [];
     marks.forEach((m, i) => {
-      const a = w / 2 + (m.x - x) * s,
+      const a = w / 2 + (s===base ? m.x : wrapLon(m.x - x)) * s,
         b = h / 2 + (y - m.y) * s;
       if (a < 0 || b < 0 || a > w || b > h) return;
       let group = sets.find((g) => Math.hypot(g.a - a, g.b - b) < 43);
@@ -172,7 +237,7 @@ function atlas() {
   };
   canvas.onpointermove = (e) => {
     if (drag) {
-      x = Math.max(-180, Math.min(180, drag[2] - (e.clientX - drag[0]) / s));
+      x = s===base ? 0 : wrapLon(drag[2] - (e.clientX - drag[0]) / s);
       y = Math.max(-90, Math.min(90, drag[3] + (e.clientY - drag[1]) / s));
       draw();
     }
@@ -180,6 +245,10 @@ function atlas() {
   canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
   $("[data-do=mapPlus]").onclick = () => zoom(1.6);
   $("[data-do=mapMinus]").onclick = () => zoom(0.625);
+  $("[data-do=mapFocus]").onclick = () => {
+    ({x,y,s}=home);
+    draw();
+  };
   $("[data-do=mapReset]").onclick = () => zoom(0);
   $$("[data-do=pin]").forEach(
     (el) =>

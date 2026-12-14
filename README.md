@@ -1,108 +1,124 @@
-# Luma 光屿相册 1.0.0
+<p align="center">
+  <img src="assets/icon.png" alt="" width="76">
+</p>
 
-本地桌面预览版。建议先打开示例图库试用，再通过 **导入 → 关联目录** 选择已有的照片文件夹。全程无需登录或连接 NAS。示例照片的日期、人物和位置为演示数据。
+<h1 align="center">Luma Photos</h1>
 
-## 选择版本
+<p align="center">
+  <strong>Browse photos where you keep them. Find them by date, place, or subject.</strong>
+</p>
 
-| 平台 | 启动方法 |
-|---|---|
-| Windows x64 | 完整解压后运行 Luma.exe |
-| macOS | Apple Silicon 对应 M 系列，Intel 对应 x86-64。解压后打开 Luma.app |
-| Linux x64 | 在现代图形桌面环境解压，进入 Luma-Linux，运行 `./luma-local-photos` |
-| 免安装单文件 | 桌面版 Chrome 或 Edge 打开 Luma-1.0.html，允许本地存储。适合先体验功能 |
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="docs/desktop.md">Desktop</a> ·
+  <a href="mobile/README.md">Mobile</a>
+</p>
 
-各桌面包未做发行签名，macOS 包未公证。若系统策略阻止启动，使用单文件版或在目标系统从源码构建。Linux 需要支持 Electron 的桌面运行库和 Chromium 沙箱。
+![Luma Photos desktop timeline with an Alpine panorama and two rows of travel photos grouped by day](docs/screenshots/timeline.jpg)
 
-**从 0.9 升级前**，请关闭程序并备份照片原件及整个 Luma 应用数据目录，包括 IndexedDB、SQLite 和可能存在的 WAL 文件。桌面版通常在 Windows 的 `%APPDATA%\Luma`、macOS 的 `~/Library/Application Support/Luma`、Linux 的 `~/.config/Luma` 中保存数据，具体位置以实际用户配置为准。使用与原版相同的系统用户启动，在副本图库中核对照片及相册。新版本沿用原 IndexedDB，并将其升级到版本 2，增加独立缩略图存储。升级后旧版未必能直接打开新数据库，回退时使用升级前备份。
+**Luma Photos 1.0.1** is an offline photo and video library for Windows, macOS, Linux, Android, and iOS. Link an existing folder on your computer or open your phone’s photo library. Both options leave the originals in place. You can search, organize, and browse without an account or a server.
 
-单文件版媒体由当前浏览器配置保存。清除浏览器数据、使用无痕模式或更换文件路径均可能导致图库不可用。桌面与浏览器各自保存数据。应用内索引和缓存没有额外加密。
+The app interface is in Simplified Chinese. This guide pairs key controls with their on-screen labels.
 
-## 选哪种导入方式
+## Try it with your own photos
 
-| 功能 | 关联目录 | 副本图库 |
-|---|---|---|
-| 使用场景 | 已有相册、外接硬盘、大量照片 | 少量精选照片或离线体验 |
-| 来源 | 桌面版右上角导入后选关联目录 | 选择照片和视频、整个文件夹或拖入文件 |
-| 占用空间 | 本地 SQLite 索引、标签、缩略图 | 原始文件副本、缩略图及整理信息 |
-| 文件变化 | 点击刷新重新扫描 | 再次导入，64 MiB 及以下文件用 SHA-256 跳过相同内容 |
-| 浏览范围 | 每次浏览一个关联根目录，每页 100 项 | 加载本图库的全部索引 |
-| 回收站 | 隐藏或恢复索引中的项目 | 可彻底移除本机应用内的副本 |
+| Platform | Where to start | What Luma stores |
+| --- | --- | --- |
+| **Desktop** | Choose **Import → Link folder** (导入 → 关联目录). Pick a folder on your computer or an external drive. | A local index, thumbnails, and your annotations. Refresh to pick up changes. |
+| **Android & iOS** | Grant access to all photos or a selection where available. Open **Albums** (相册) to browse system albums. | Settings and organization data. Previews load on demand without a separate thumbnail library. |
 
-两种模式均不改写源文件。关联目录中的照片需要原盘连接才能查看大图，缩略图不足以恢复原件。侧栏的「关联目录」或当前目录名可用于切换图库、刷新和解除关联。解除关联会清除该目录的索引、相册信息和关联缩略图。
+> **Want to avoid duplicate files?** On desktop, use **Link folder**. The other import options and drag-and-drop copy media into a separate library. Keep your original drive connected to open full-size photos.
 
-增量扫描比较相对路径、大小、修改时间及 MOV 配对，跳过未变化文件的元数据读取。扫描会遍历子目录，略过符号链接、点号开头的隐藏项。未完成或遇到读取错误的扫描不会批量标记缺失项目。完整扫描后消失的项目按离线处理，原路径恢复时再次扫描可重新显示。跨目录移动或改名可能被视为新项目。目录搜索、收藏和条件相册在数据库中查询，批量选择、地图标点和幻灯片以当前页为范围。
+## Find a trip by what you remember
 
-## 智能整理
+Try `东京 2026` (Tokyo, 2026) in the desktop demo. The search returns five photos. Save the same query as an album rule and new matches appear automatically.
 
-1. 在全部照片、相册或搜索结果下点击「智能整理」。首次运行本地模型可能需要等待数秒。关联目录可以勾选整库分析，默认仅处理当前视图中的照片。
-2. 场景与物体识别使用 MobileNet，部分常见分类映射为中文。可在标签页浏览结果。人脸分组需另外勾选，模型会根据特征相似度生成组号。各轮编号独立，同一个人跨批次可能被分到不同组。若需要比较整个目录，请在同一轮完成。
-3. 特征向量仅在本轮内存中用于比较。图库内保存自动分组和标签。打开大图信息面板，可修正自动分组和标签，另填人物姓名。自动识别存在漏检和误判，不能用作身份鉴定。
-4. 点击「停止」或按 Esc 可在处理完当前照片后中止。已完成的记录会保留。选择「清除当前视图的自动结果」可去除当前视图内的自动分组和标签，不影响手动标注。整库比对耗时与照片数量及不同人脸数量有关，大批量请先试一页。
-5. 搜索框支持「去年夏天的照片」「有一只小狗的照片」「收藏的实况照片」「东京 2026」等。搜索使用中文规则解析时间、媒体类型及收藏条件，再匹配名称、相机、描述、人物和标签。先生成标签再按物体查找。没有通用视觉问答或自由文本向量检索。
+- **Search by subject.** Run **Smart Organize** (智能整理) to generate scene and object tags locally. You can correct the results and add names or notes.
+- **Group similar faces.** Opt in for a single analysis run. Luma keeps the group labels and discards the face vectors after processing.
+- **Browse by location.** The map zooms to the area with the most photos within 25 km in the current view (current page for linked folders). Use the pin button to refocus or the expand button for the world. Select a cluster on the offline map to see photos taken nearby. Add coordinates manually when a camera left them out.
 
-## 地图、格式与日常操作
+<p align="center">
+  <a href="docs/screenshots/tags.jpg"><img src="docs/screenshots/tags.jpg" width="49%" alt="Desktop tag groups for lakes, mountains, flowers, and sunsets"></a>
+  <a href="docs/screenshots/map.jpg"><img src="docs/screenshots/map.jpg" width="49%" alt="Offline world map with photo clusters and location covers"></a>
+</p>
 
-- 「足迹地图」使用内置 Natural Earth 海岸线。支持滚轮缩放、拖动、点击聚合点及地点封面。GPS 来自照片元数据或信息面板的手动输入，格式如 `31.23, 121.47`。地点文字与坐标分开保存。地图不请求在线瓦片或地址解析，不提供街道导航。
-- 优先使用 EXIF 拍摄时间，缺失时按文件修改时间归档。关联目录读取文件头提取元数据，少数格式需手动补充。
-- 支持常见 JPEG、PNG、GIF、WebP、AVIF。HEIC/HEIF 解码首帧。桌面端通过 LibRaw 尝试解码 NEF、CR2、CR3、ARW、DNG 等，失败时尝试内嵌 JPEG。单文件版 RAW 仅提取内嵌 JPEG。受型号、压缩方式、内存和运行时限制，无法保证所有机型兼容。关联目录读取单张静态照片上限 220 MiB。调节和导出基于显示用图像，原始文件保持不变。
-- 同目录同名 JPG/JPEG/HEIC/HEIF 和 MOV 可配对。副本模式下请同时导入两个文件。打开照片点「实况」播放短片，再点返回照片。同名匹配没有核对苹果资产标识，配对可能误判。H.265 等能否播放取决于编解码器。WebM、MP4 等也受运行环境限制。
-- Ctrl 或 ⌘ + K 聚焦搜索，Ctrl 或 ⌘ 单击多选，Shift 单击连续选择。大图下用方向键翻页，F 收藏，空格播放或暂停，Esc 退出。滚轮缩放，放大后拖动平移。
-- 通过「我的相册」旁的加号创建手动相册或按关键词自动收录的条件相册。删除相册保留照片。
-- 大图调节支持亮度、对比度、饱和度。请在切换照片前保存。导出 PNG 会生成调整后的静态图，可能不含原始 EXIF 信息。顶部下载按钮用于导出原始副本。
+## Browse while Luma organizes
 
-## 集显与独显
+- Scroll to the bottom of a linked folder page to continue. Scroll to the top to return to the end of the previous page. Automatic page changes pause while selecting files.
+- Right-click a photo or selection to **Copy** the original files to the system clipboard or **Copy to…** a folder. The desktop app keeps existing files by adding a number to duplicate names.
+- Smart Organize keeps working when you switch apps or minimize the desktop window. Track progress on the Windows taskbar. To browse and search during analysis, choose **Run in background** (后台运行). The current view refreshes when the task finishes.
+- Luma looks up photo coordinates offline. It shows Chinese prefecture names where covered and labels nearby settlements as estimates elsewhere. On Android, enable the media location option under Settings to read embedded GPS.
 
-在左下角「设置 → 照片渲染」中选择自动、节能优先、性能优先或兼容模式。保存后再打开照片。节能和性能模式分别向 WebGL 2 请求 low-power 和 high-performance。系统、驱动和运行时决定实际适配器。单显卡、统一内存架构和双显卡电脑上的可选行为不同。
+## Back up and restore personal data
 
-大图中的调节面板显示该照片实际使用的渲染路径。若显示 SwiftShader、llvmpipe 或软件渲染，当前未使用实体显卡执行着色器。若环境隐藏硬件型号，请在系统性能监视器中观察应用的 GPU 进程。切换偏好未改变显卡时，可在系统图形设置中指定程序的 GPU 并重启程序。
+1. In the desktop or standalone HTML app, save your settings, reconnect drives and refresh linked folders. Open **Settings → Export backup** (设置 → 导出备份). Reading every original to compute content fingerprints can take time.
+2. Share the JSON file privately. The recipient links or imports the same media and chooses **Restore backup** (恢复备份). Content matching tolerates moved and renamed files. Names help distinguish duplicates. Review the number of matches, albums and reusable analysis results before confirming. Offline, ambiguous and changed files may be skipped.
+3. By default, Luma merges favorites, tags, people, automatic labels, face groups and albums. It keeps existing local notes, locations, adjustments and manual dates. Optionally overwrite matching annotations or keep your current preferences. Export your own backup before overwriting.
 
-- 支持 WebGL 2 时，静态 JPEG 等常见照片在正常硬件路径下可使用纹理上传及着色器显示。超过 1600 万像素的未调整大图等会走原生图片显示，减少显存压力。
-- 调节和导出使用片元着色器，超出纹理上限或 WebGL 不可用时回退到 Canvas 2D。兼容模式关闭应用的 WebGL 着色器，系统仍可加速窗口合成。视频硬解由运行时决定。
-- 已测试 Linux 无显示器启动、Chromium 软件 WebGL 2 渲染、Canvas 2D 回退及 PNG 导出。未实测 Windows、macOS 或实体显卡，尚无加速倍率数据。
+The unencrypted file includes manual and rule-based albums, recognition results and preferences. It can contain filenames, names, locations and notes. Share it only with trusted people. Media, cached previews, samples, folder permissions and deletion states stay out of the backup. Repeat the transfer to share later changes.
 
-## 从源代码运行
+## Review Trash before deleting files
 
-推荐 Node.js 24 和 npm。首次安装、解析 Electron 运行时和打包工具需要网络。已发布的各系统压缩包和单文件版使用时不需要 npm。
+Moving a photo to **Trash** (回收站) leaves the original in place. Select **Restore** (恢复) to bring it back. Delete one item from the viewer or select several in Trash. **Empty Trash** (清空回收站) includes all pages of the current library, even items hidden by search or filters.
+
+- **Linked folder** — Check the folder, file count and paired MOV clips in the confirmation dialog. **Permanently delete originals** (永久删除原件) removes files directly from disk, bypassing the system recycle bin. Cancel to keep them.
+- **Copy library and standalone HTML** — **Delete copies only** (仅删除副本) keeps the original files. In browsers with writable directory access, select **Choose original folder** (选择原件目录), grant access and review the matching paths. Confirm again to permanently delete the listed originals and copies. Luma skips unmatched or changed files. Without directory access, only the copies can be removed.
+
+## Recover dates from folders and filenames
+
+Luma checks the nearest dated folder first, even when the camera recorded a different date. It then checks media metadata or the system photo library, the filename, and finally file timestamps.
+
+**The January 1, 1960 cutoff applies only to capture metadata.** Luma skips earlier EXIF dates, video creation dates and system photo library capture dates. A date of December 31, 1959 falls back to the next source. January 1, 1960 is accepted. Dated folders, filenames, file timestamps and manual corrections can still refer to earlier years. Dates later than today are ignored. Refresh linked folders once after updating. Open **Info** (信息) to see which source it used or to correct the date without rewriting the original.
+
+| File and available metadata | Timeline entry |
+| --- | --- |
+| `2020-08-15/IMG_20240229_123456.jpg` (EXIF 2018) | August 15, 2020, from the folder |
+| `IMG_20240229_123456.jpg` | February 29, 2024 at 12:34:56 |
+| `旅行_2017年5月4日.jpg` | May 4, 2017, date only |
+| `DSC_0301.jpg` | The file’s modification time, when available |
+
+## View and adjust originals on desktop
+
+Luma reads all eight EXIF orientation values in JPEG photos, including mirrored shots. Thumbnails, the viewer and exported PNGs show the same orientation. The Info panel identifies the correction. Downloading the original preserves its pixels and metadata.
+
+Preview HEIC images and supported RAW files. Play the motion clip of a Live Photo when the still and MOV share a name and folder. Adjust brightness, contrast, and saturation, then export a separate PNG.
+
+The viewer offers power-saving and high-performance WebGL 2 preferences for integrated and discrete GPUs. The system selects the adapter. Canvas 2D provides a fallback.
+
+<p align="center">
+  <a href="docs/screenshots/capture-time.jpg"><img src="docs/screenshots/capture-time.jpg" width="46%" alt="Info panel showing the date and time recovered from IMG_20240229_123456.jpg"></a>
+  <a href="docs/screenshots/editor.jpg"><img src="docs/screenshots/editor.jpg" width="52%" alt="A Kyoto street at dusk with brightness, contrast, and saturation controls"></a>
+</p>
+
+## Browse on your phone
+
+Swipe through photos, pinch to zoom, or hide an item in Luma without deleting it from the system library. Each device keeps its own albums and annotations. Luma does not sync or back up originals. On iOS, items available only in iCloud may need to be downloaded in Photos first.
+
+<p align="center">
+  <img src="docs/screenshots/mobile-timeline.jpg" width="30%" alt="Mobile timeline grouped by day">
+  <img src="docs/screenshots/mobile-albums.jpg" width="30%" alt="System albums shown as a grid of travel destinations">
+  <img src="docs/screenshots/mobile-viewer.jpg" width="30%" alt="Full-screen mobile viewer with a Santorini photo and filmstrip">
+</p>
+
+<sub>Desktop screenshots come from the running Electron app. Mobile screenshots show the shared app interface with a simulated photo library. Both use <a href="CREDITS.txt">sample photographs</a> with illustrative dates and places.</sub>
+
+## Install or build
+
+| Platform | Version 1.0.1 |
+| --- | --- |
+| Windows x64 | All-users EXE installer. Defaults to `C:\Program Files\Luma Photos` and requires administrator approval. |
+| macOS 13+ | Separate PKGs for Apple silicon and Intel |
+| Linux x64 | DEB or RPM |
+| Android 9+ | Test-signed APK |
+| iOS 16.4+ | Build and sign in Xcode. The unsigned IPA cannot be installed directly. |
+
+Desktop installers lack trusted distribution signatures. The macOS packages are not notarized. See the [desktop guide](docs/desktop.md) for installation and backup instructions and the [mobile guide](mobile/README.md) for signing and test coverage.
+
+To run the desktop app from the repository root, use Node.js 24 and npm. The first install downloads dependencies. The demo library opens on first launch.
 
 ```sh
 npm ci
 npm start
-npm run unpacked
-npm run dist
 ```
 
-在各目标系统构建对应安装包。macOS 分发前还需开发者签名与公证。单文件可通过 Python 3 的标准库重新生成。
-
-```sh
-python3 standalone.py
-```
-
-app.js 负责图库、交互和数据存储，render.js 负责图形渲染。main.cjs 和 preload.cjs 负责桌面窗口、网络限制和显卡状态。photos.js 内嵌示例照片，demo.js 提供演示元数据。实际素材及第三方说明见 CREDITS.txt 和 vendor。
-
-
-catalog.cjs 在工作线程内管理目录索引，native.cjs 提供目录选择和按媒体编号读取，decode.cjs 负责 RAW 解码。smart.js 实现本地模型推理和检索规则，weights.js 含模型权重。atlas.js 和 vendor/world.js 提供离线地图。单文件构建不含目录扫描和桌面 RAW 解码器。
-
-## 验证结果与复测
-
-测试环境为 Linux x64 无显示器模式、Node.js 24 和 Chromium，GPU 路径使用 SwiftShader。四个包均核对了应用文件，压缩包已校验。Windows 和 macOS 未做对应真机启动测试。
-
-- 目录测试涵盖新建、更新、跳过、离线、重新上线、按分组查询、切换收藏、解除关联和原件内容不变。
-- 实测 HEIC 首帧 1280 × 854、NEF 原图解码 4284 × 2844，测试同名 JPG 加 H.264 MOV 配对播放。非全机型测试。
-- 同一示例人像重复输入落入同一组，另一示例人像落入不同组。示例犬只识别与中文搜索通过。不能由此推断实际照片的识别准确率。
-- 100 万条模拟索引单次测试，每页 100 条，第一页、中间页和最后一页约 51、63、82 毫秒。关键词包含查询约 1.09 秒。该结果不含实际扫描、图片解码、缩略图、AI 和页面绘制的耗时。副本图库仍会加载其全部索引。
-
-复测命令如下。后两项需要先安装 Python Playwright 和 Chromium，可将本机 Chromium 可执行文件路径作为首个参数传入。
-
-```sh
-node tests/catalog-test.cjs
-node tests/million.cjs
-python3 -m pip install playwright
-python3 -m playwright install chromium
-python3 smoke.py
-python3 tests/ai_test.py
-```
-
-本版聚焦单机使用，没有 NAS 服务、多用户权限、外链分享或手机自动备份。压缩包和单文件版的校验值见 SHA256SUMS.txt。
-
-- 功能参考 [Synology Photos 技术规格](https://www.synology.com/zh-tw/dsm/7.2/software_spec/synology_photos) 和 [发行说明](https://www.synology.com/en-global/releaseNote/SynologyPhotos)。
-- WebGL 选项参考 [MDN getContext](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext)。
+[Desktop checksums](SHA256SUMS.txt) · [Mobile checksums](mobile/SHA256SUMS.txt) · [Photo credits and third-party components](CREDITS.txt)

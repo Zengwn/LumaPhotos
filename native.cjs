@@ -43,6 +43,8 @@ function init() {
       requests.set(++seq, { resolve, reject });
       worker.postMessage({ id: seq, op, args });
     });
+  require("./trash.cjs").register(require("electron"),invoke);
+  require("./file-copy.cjs").register(require("electron"), invoke);
   ipcMain.handle("catalog", async (e, op, arg) => {
     if (op === "bytes") {
       const file = await invoke("resolve", arg);
@@ -61,7 +63,18 @@ function init() {
       );
       return pick.canceled ? null : invoke("add", pick.filePaths[0]);
     }
-    if (["roots", "page", "update", "remove", "scan", "cancel"].includes(op))
+    if (
+      [
+        "backupPage",
+        "roots",
+        "page",
+        "analysis",
+        "update",
+        "remove",
+        "scan",
+        "cancel",
+      ].includes(op)
+    )
       return invoke(op, arg);
     throw Error("未知操作");
   });
