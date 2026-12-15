@@ -4,21 +4,21 @@
 
 <h1 align="center">Luma Photos</h1>
 
-<p align="center">
-  <strong>Browse photos where you keep them. Find them by date, place, or subject.</strong>
-</p>
+**An offline photo manager and gallery for desktop and mobile. Search by place, group similar faces and browse local folders without a server, account or Docker.**
 
-<p align="center">
-  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="docs/desktop.md">Desktop</a> ·
-  <a href="mobile/README.md">Mobile</a>
-</p>
+English · [简体中文](README.zh-CN.md) · [Desktop](docs/desktop.md) · [Mobile](mobile/README.md) · [FAQ](FAQ.md) · [Compare](Comparison.md) · [Roadmap](ROADMAP.md)
+
+### Download 1.0.1
+
+[Windows x64](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Windows-x64-Setup.exe) · macOS [Apple silicon](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-macOS-AppleSilicon.pkg) / [Intel](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-macOS-Intel.pkg) · Linux x64 [DEB](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Linux-x64.deb) / [RPM](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Linux-x64.rpm)
+
+[Android test APK](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Android-Local.apk) · [iOS unsigned IPA](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-iOS-Local-Unsigned.ipa) · [All releases and checksums](https://github.com/Zengwn/LumaPhotos/releases)
+
+Desktop installers lack trusted signatures. macOS builds are not notarized. Sign the IPA before installing on an iPhone or iPad. The app interface is in Simplified Chinese.
 
 ![Luma Photos desktop timeline with an Alpine panorama and two rows of travel photos grouped by day](docs/screenshots/timeline.jpg)
 
-**Luma Photos 1.0.1** is an offline photo and video library for Windows, macOS, Linux, Android, and iOS. Link an existing folder on your computer or open your phone’s photo library. Both options leave the originals in place. You can search, organize, and browse without an account or a server.
-
-The app interface is in Simplified Chinese. This guide pairs key controls with their on-screen labels.
+[Watch the 15-second tour](docs/tour.gif) · [Give feedback](https://github.com/Zengwn/LumaPhotos/issues)
 
 ## Try it with your own photos
 
@@ -122,3 +122,5 @@ npm start
 ```
 
 [Desktop checksums](SHA256SUMS.txt) · [Mobile checksums](mobile/SHA256SUMS.txt) · [Photo credits and third-party components](CREDITS.txt)
+
+[Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/Zengwn/LumaPhotos/issues/new/choose) · [Star history](https://www.star-history.com/#Zengwn/LumaPhotos&Date)

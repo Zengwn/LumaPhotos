@@ -4,17 +4,21 @@
 
 <h1 align="center">光屿相册</h1>
 
-<p align="center"><strong>照片留在原处，按时间、地点和画面内容找回。</strong></p>
+**光屿相册是一款离线照片管理工具。直接浏览本地文件夹或手机相册，在设备上识别人脸、搜索照片、查看拍摄地图。无需账号、服务器或 Docker。**
 
-<p align="center">
-  <a href="README.md">English</a> · <b>简体中文</b> ·
-  <a href="docs/desktop.zh-CN.md">桌面版指南</a> ·
-  <a href="mobile/README.zh-CN.md">移动版指南</a>
-</p>
+简体中文 · [English](README.md) · [使用指南](docs/desktop.zh-CN.md) · [常见问题](FAQ.md) · [同类对比](Comparison.md) · [开发计划](ROADMAP.md)
+
+### 下载 1.0.1
+
+[Windows x64](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Windows-x64-Setup.exe) · macOS [Apple silicon](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-macOS-AppleSilicon.pkg) / [Intel](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-macOS-Intel.pkg) · Linux x64 [DEB](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Linux-x64.deb) / [RPM](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Linux-x64.rpm)
+
+[Android 测试签名 APK](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Android-Local.apk) · [iOS 未签名 IPA](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-iOS-Local-Unsigned.ipa) · [全部版本与校验文件](https://github.com/Zengwn/LumaPhotos/releases)
+
+桌面版尚无受信任的发行签名，macOS 未公证。iOS 真机需要自行签名。[移动版说明](mobile/README.zh-CN.md)
 
 ![光屿相册桌面时间线，顶部为阿尔卑斯山全景，下方按日期排列旅行照片](docs/screenshots/timeline.jpg)
 
-**光屿相册 1.0.1** 是一款离线照片与视频管理软件，支持 Windows、macOS、Linux、Android 和 iOS。电脑上可以关联已有目录，手机上可以直接浏览系统相册。原件留在原来的位置，无需注册账号或部署服务器。
+[查看 15 秒功能演示](docs/tour.gif) · [反馈建议](https://github.com/Zengwn/LumaPhotos/issues)
 
 ## 第一次打开图库
 
@@ -118,3 +122,5 @@ npm start
 ```
 
 [桌面安装包校验值](SHA256SUMS.txt) · [移动安装包校验值](mobile/SHA256SUMS.txt) · [照片来源与第三方组件](CREDITS.txt)
+
+[贡献指南](CONTRIBUTING.md) · [反馈问题](https://github.com/Zengwn/LumaPhotos/issues/new/choose) · [Star 历史](https://www.star-history.com/#Zengwn/LumaPhotos&Date)

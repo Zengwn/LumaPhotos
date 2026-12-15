@@ -1,0 +1,13 @@
+name: Feature request / 功能建议
+description: Suggest an improvement / 描述想改进的使用体验
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do? / 需要完成什么任务？
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Suggested behavior and platform / 希望的操作方式和适用平台
