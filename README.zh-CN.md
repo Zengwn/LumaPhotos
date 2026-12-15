@@ -6,7 +6,7 @@
 
 **光屿相册是一款离线照片管理工具。直接浏览本地文件夹或手机相册，在设备上识别人脸、搜索照片、查看拍摄地图。无需账号、服务器或 Docker。**
 
-简体中文 · [English](README.md) · [使用指南](docs/desktop.zh-CN.md) · [常见问题](FAQ.md) · [同类对比](Comparison.md) · [开发计划](ROADMAP.md)
+[官网](https://zengwn.github.io/LumaPhotos/zh.html) · [讨论区](https://github.com/Zengwn/LumaPhotos/discussions) · 简体中文 · [English](README.md) · [使用指南](docs/desktop.zh-CN.md) · [常见问题](FAQ.md) · [同类对比](Comparison.md) · [开发计划](ROADMAP.md)
 
 ### 下载 1.0.1
 

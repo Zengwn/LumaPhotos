@@ -6,7 +6,7 @@
 
 **An offline photo manager and gallery for desktop and mobile. Search by place, group similar faces and browse local folders without a server, account or Docker.**
 
-English · [简体中文](README.zh-CN.md) · [Desktop](docs/desktop.md) · [Mobile](mobile/README.md) · [FAQ](FAQ.md) · [Compare](Comparison.md) · [Roadmap](ROADMAP.md)
+[Website](https://zengwn.github.io/LumaPhotos/) · [Discussions](https://github.com/Zengwn/LumaPhotos/discussions) · English · [简体中文](README.zh-CN.md) · [Desktop](docs/desktop.md) · [Mobile](mobile/README.md) · [FAQ](FAQ.md) · [Compare](Comparison.md) · [Roadmap](ROADMAP.md)
 
 ### Download 1.0.1
 
