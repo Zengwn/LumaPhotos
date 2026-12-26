@@ -1,6 +1,6 @@
 # 安装包构建记录
 
-应用和安装包的上游版本都为 1.0.1。日常开发可在源码根目录执行 `npm ci`、`npm start` 和 `npm run dist`。标准 electron-builder 构建使用当前系统并且输出向导、语言和卸载选项可能与本次定制包不同。
+应用和安装包的上游版本都为 1.1.0。日常开发可在源码根目录执行 `npm ci`、`npm start` 和 `npm run dist`。标准 electron-builder 构建使用当前系统并且输出向导、语言和卸载选项可能与本次定制包不同。
 
 Windows x64 的 NSIS 脚本使用 `$PROGRAMFILES64\Luma Photos` 作为默认目录，标准系统对应 `C:\Program Files\Luma Photos`。安装和卸载均请求管理员权限，使用 64 位 HKLM 注册表及公共快捷方式。升级安装不会执行旧版个人安装目录中的卸载程序。用户首次启动应用时，以当前用户的身份打开原有图库。通过 electron-builder 构建时同样启用全用户安装和目录选择。
 
@@ -19,7 +19,7 @@ out="$PWD/installers"
 mkdir -p "$out"
 node packaging/stage.cjs "$stage"
 python3 packaging/windows-assets.py "$stage"
-makensis -INPUTCHARSET UTF8 -DSTAGE="$stage" -DOUT="$out/LumaPhotos-1.0.1-Windows-x64-Setup.exe" packaging/windows.nsi
+makensis -INPUTCHARSET UTF8 -DSTAGE="$stage" -DOUT="$out/LumaPhotos-1.1.0-Windows-x64-Setup.exe" packaging/windows.nsi
 python3 packaging/linux.py "$stage" "$out"
 python3 packaging/mac-prepare.py "$stage"
 for arch in mac mac-arm64

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from xml.etree import ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 stage,out=map(lambda x:Path(x).resolve(),sys.argv[1:3])
-ver='1.0.1'
+ver='1.1.0'
 app='Luma Photos.app'
 pkg='LumaPhotos.pkg'
 identifier='studio.luma.localphotos'

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="studio.luma.photos.direct" android:versionCode="10101" android:versionName="1.0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="studio.luma.photos.std115" android:versionCode="11007" android:versionName="1.1.0">
   <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
   <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>

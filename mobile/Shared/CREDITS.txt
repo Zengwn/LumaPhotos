@@ -8,3 +8,12 @@ Luma Photos 1.0.1 · Offline components
 Offline place index · generated with tools/build-places.cjs
 - Prefecture polygons from cn-atlas 0.1.2 by Amll (ISC), https://github.com/BarbarossaWang/cn-atlas, derived from ruiduobao/shengshixian.com. Rounded coordinates and joined province names.
 - Settlement names, coordinates and regions from GeoNames (https://www.geonames.org/) via lutangar/cities.json 1.1.67, https://github.com/lutangar/cities.json, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/. Converted to grid cells with rounded coordinates. Nearby place names are estimates.
+
+District geometry © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+Lee Beryman via geoBoundaries gbOpen CHN ADM3 CHN-ADM3-62558664 (2017)
+https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM3/
+Derived database vendor/counties.js under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+Labels matched with Civitasv/DataV_GeoJSON and modood/Administrative-divisions-of-China.
+Rivers from Natural Earth 1:10m public domain. Local names from GeoNames CC BY 4.0
+https://download.geonames.org/export/dump/ (cities500, alternateNamesV2, admin1CodesASCII)
+City labels from Natural Earth 1:50m populated places (public domain).

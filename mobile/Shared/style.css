@@ -1342,3 +1342,9 @@ label.field {
 #progress.aiBackground {left:auto; right:16px; bottom:82px;transform:none; font-size:13px; padding:8px 14px; border-radius:18px}
 #progress .stop {padding:4px 8px}
 .panel details summary {cursor:pointer; color:var(--muted); font-size:13px;margin:8px 0}
+
+#atlas > span {inset:auto auto 7px 8px;background:var(--bg);color:var(--mid);padding:3px 6px;font-size:10px;border-radius:5px;max-width:calc(100% - 22px);pointer-events:none}
+.modal details summary {cursor:pointer;margin:10px 0;font-weight:550}
+
+
+#appName{white-space:nowrap;font-size:17px;letter-spacing:-.45px}

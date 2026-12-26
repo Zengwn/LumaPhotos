@@ -5,7 +5,7 @@ for arch in ['mac','mac-arm64']:
     contents=base/arch/'Luma Photos.app/Contents'
     for p in [contents/'Info.plist',*contents.glob('Frameworks/Luma Helper*.app/Contents/Info.plist')]:
         info=plistlib.loads(p.read_bytes())
-        info['CFBundleVersion']=info['CFBundleShortVersionString']='1.0.1'
+        info['CFBundleVersion']=info['CFBundleShortVersionString']='1.1.0'
         if p.parent==contents:
             info.update(CFBundleDisplayName='Luma Photos',CFBundleName='Luma Photos',CFBundleDevelopmentRegion='en')
             info['ElectronAsarIntegrity']['Resources/app.asar']['hash']=(base/'hash').read_text().strip()

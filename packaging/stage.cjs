@@ -37,7 +37,7 @@ async function build() {
     for(const [id,label] of [[1033,'Luma Photos'],[2052,'光屿相册']]){
       v.setStringValues({lang:id,codepage:1200},{...orig,ProductName:label,FileDescription:label,OriginalFilename:'Luma Photos.exe',InternalName:'Luma Photos',FileVersion:pkg.version+'.0',ProductVersion:pkg.version});
     }
-    v.setFileVersion(1,0,1,0,1033);v.setProductVersion(1,0,1,0,1033);
+    v.setFileVersion(1,1,0,0,1033);v.setProductVersion(1,1,0,0,1033);
     v.outputToResourceEntries(res.entries)
   }
   res.outputResource(exe);

@@ -1,0 +1,30 @@
+const assert=require("node:assert/strict");
+const policy=require("../offline.cjs");
+const fs=require("node:fs"), path=require("node:path"),os=require("node:os");
+const catalog=require("../catalog.cjs");
+for(const s of ["https://example.invalid","http://127.0.0.1","ws://localhost","ftp://example.invalid",
+  "file://server/photos","file:////server/photos","file:///%5c%5cserver/photos","luma-media://evil/r1","invalid"]) assert(!policy.allowed(s),s);
+for(const s of ["file:///C:/Photos/test.jpg","luma-media://library/r7?live","blob:null/1","data:image/png;base64,AA=="])assert(policy.allowed(s),s);
+for(const s of ["\\\\server\\share","//server/share","smb://server/share"])assert.throws(()=>policy.localPath(s));
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),"luma-regression-")), lib=catalog(":memory:");
+(async()=>{
+  const root=lib.add(dir);
+  for(let i=0;i<260;i++)fs.writeFileSync(path.join(dir,i+".jpg"),"test");
+  await lib.scan(root);
+  const batch=lib.visualPage({root});
+  assert.equal(batch.length,256);
+  const end=lib.visualPage({root,after:Number(batch.at(-1).id.slice(1))});
+  assert.equal(end.length,4);
+  const p=end[0];
+  const visual={code:Buffer.alloc(1024,1).toString("base64"),colors:["蓝色"],hints:["海岸"]};
+  lib.analysis({id:p.id,mtime:p.mtime,visual,sceneVersion:2,faceVersion:2,analyzed:true});
+  const row=lib.page({root,ids:[p.id]}).rows[0];
+  assert.deepEqual(row.visual,visual);
+  row.fixedLabels=true;row.labels=["家乡"];lib.update([row]);
+  fs.writeFileSync(path.join(dir,p.name),"changed image");
+  await lib.scan(root);
+  const changed=lib.page({root,ids:[p.id]}).rows[0];
+  assert.deepEqual(changed.labels,["家乡"]);assert(!changed.visual && !changed.sceneVersion);
+  assert.throws(()=>lib.analysis({id:p.id,mtime:-1,visual}));
+  console.log("PASS offline, 260-item pagination, persistent index, invalidation and correction");
+})().finally(()=>{lib.db.close();fs.rmSync(dir,{force:true,recursive:true})});

@@ -1,10 +1,12 @@
+const offline = require("./offline.cjs");
+offline.beforeReady(require("electron").app.commandLine);
 const startCatalog = require("./native.cjs");
 const { app, BrowserWindow, Menu, session, ipcMain, powerSaveBlocker } = require("electron");
 const path = require("node:path");
 // Keep both SQLite and Chromium storage in the profile used by 0.9–1.0.1.
 const profile = app.commandLine.getSwitchValue("user-data-dir") ||
   path.join(app.getPath("appData"), "Luma");
-app.setPath("userData", profile);
+app.setPath("userData", offline.localPath(profile));
 app.setPath("sessionData", profile);
 if (process.platform === "win32") app.setAppUserModelId("studio.luma.localphotos");
 function openLibrary() {
@@ -18,12 +20,14 @@ function openLibrary() {
     backgroundColor: "#ffffff",
     webPreferences: {
       sandbox: true,
+      spellcheck: false,
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, "preload.cjs"),
     },
   });
   const contents = win.webContents;
+  require("./face-store.cjs")(require("electron"), contents);
   // Only the window doing inference needs its timers and GPU callbacks to stay active.
   let blocker, previousThrottling;
   function finishAnalysis() {
@@ -54,13 +58,7 @@ app.whenReady().then(() => {
   const language = app.getPreferredSystemLanguages()[0] || app.getLocale();
   app.setName(/^zh(?:[-_]|$)/i.test(language) ? "光屿相册" : "Luma Photos");
   ipcMain.on("system-language", (event) => { event.returnValue = language; });
-  session.defaultSession.setPermissionRequestHandler(
-    (contents, permission, reply) => reply(false),
-  );
-  session.defaultSession.webRequest.onBeforeRequest(
-    { urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] },
-    (_, done) => done({ cancel: true }),
-  );
+  offline.restrict(session.defaultSession);
   ipcMain.handle("gpuState", () => app.getGPUFeatureStatus());
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   else

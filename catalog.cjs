@@ -1,9 +1,11 @@
+const { localPath } = require("./offline.cjs");
 // Only an explicitly confirmed trash plan may remove files.
 const { DatabaseSync } = require("node:sqlite"),
   fs = require("node:fs"),
   path = require("node:path");
 const CaptureTime = require("./capture-time.js");
 const DATE_RULES = 3;
+
 const Places = require("./places.js");
 const exif = require("./vendor/exifr.js");
 const { parentPort, workerData } = require("node:worker_threads");
@@ -21,6 +23,7 @@ function catalog(file, send = () => {}) {
  meta TEXT,terms TEXT, UNIQUE(root,relative));
  CREATE INDEX IF NOT EXISTS timeline ON media(root,present,trash,stamp,id);
  CREATE INDEX IF NOT EXISTS added_idx ON media(root,present,trash,added,id);
+ CREATE INDEX IF NOT EXISTS visual_idx ON media(root,id) WHERE present=1 AND vid=0 AND trash=0;
  CREATE INDEX IF NOT EXISTS gps_idx ON media(root,present,trash,lat,lon) WHERE lat IS NOT NULL;
  CREATE TEMP TABLE IF NOT EXISTS seen(relative TEXT PRIMARY KEY) WITHOUT ROWID;`);
   const stmt = (q) => db.prepare(q),
@@ -62,7 +65,7 @@ function catalog(file, send = () => {}) {
       .join(" ")
       .toLowerCase();
   function add(dir) {
-    let base = fs.realpathSync(dir);
+    let base = localPath(fs.realpathSync(localPath(dir)));
     if (!fs.statSync(base).isDirectory()) throw Error("目录不可用");
     stmt("INSERT OR IGNORE INTO roots(dir) VALUES(?)").run(base);
     return stmt("SELECT id FROM roots WHERE dir=?").get(base).id;
@@ -73,7 +76,7 @@ function catalog(file, send = () => {}) {
     const root = getRoot(row.root),
       rel = motion ? row.live : row.relative;
     if (!rel) throw Error("无动态文件");
-    const abs = path.resolve(root, rel),
+    const abs = path.resolve(localPath(root), rel),
       real = fs.realpathSync(abs);
     if (
       real !== abs ||
@@ -89,7 +92,7 @@ function catalog(file, send = () => {}) {
   async function scan(root) {
     if (scanning) throw Error("已有扫描任务");
     const base = getRoot(root);
-    if (!base || fs.realpathSync(base) !== base) throw Error("目录离线");
+    if (!base || fs.realpathSync(localPath(base)) !== base) throw Error("目录离线");
     scanning = true;
     cancelled = false;
     const counts = {
@@ -266,7 +269,13 @@ function catalog(file, send = () => {}) {
                 place: previous.place || "",
                 camera: [meta.Make, meta.Model].filter(Boolean).join(" "),
               };
-              const geo = { lat, lon, place: p.place };
+              if (!unchanged && prev) {
+                delete p.visual; delete p.sceneVersion; delete p.faceVersion;
+                if (!p.fixedLabels) p.labels = [];
+                if (!p.fixedFaces) p.faces = [];
+                p.analyzed = false;
+              }
+              const geo = { lat, lon, place: p.place, autoPlace:previous.autoPlace, manualPlace:previous.manualPlace };
               if (
                 !unchanged &&
                 prev &&
@@ -274,7 +283,7 @@ function catalog(file, send = () => {}) {
               )
                 geo.place = "";
               Places.refresh(geo);
-              p.place = geo.place;
+              p.place = geo.place; p.autoPlace=geo.autoPlace; p.manualPlace=geo.manualPlace;
               pending.push({
                 rel,
                 params: [
@@ -315,11 +324,40 @@ function catalog(file, send = () => {}) {
       db.exec("DELETE FROM seen");
     }
   }
+  function setMaps() {
+    const version="district-5";
+    db.exec("CREATE TABLE IF NOT EXISTS map_revision(version TEXT)");
+    if(stmt("SELECT version FROM map_revision").get()?.version===version)return;
+    const page=stmt("SELECT id,meta,lat,lon FROM media WHERE lat IS NOT NULL AND lon IS NOT NULL AND id>? ORDER BY id LIMIT 256"),
+      amend=stmt("UPDATE media SET meta=?,terms=? WHERE id=?");
+    db.exec("BEGIN");
+    try{
+      let id=0;
+      for(;;){
+        const rows=page.all(id);
+        if(!rows.length)break;
+        for(const row of rows){
+          id=row.id;
+          const m=JSON.parse(row.meta), geo={...m,lat:row.lat,lon:row.lon};
+          if(!Places.refresh(geo))continue;
+          m.place=geo.place;m.autoPlace=geo.autoPlace;
+          amend.run(JSON.stringify(m),terms(m),row.id);
+        }
+      }
+      db.exec("DELETE FROM map_revision");
+      stmt("INSERT INTO map_revision VALUES(?)").run(version);
+      db.exec("COMMIT");
+    }catch(e){db.exec("ROLLBACK");throw e}
+  }
+  function visualPage({root, after = 0}) {
+    return stmt("SELECT * FROM media WHERE root=? AND present=1 AND vid=0 AND trash=0 AND id>? ORDER BY id LIMIT 256")
+      .all(root, after).map(data);
+  }
   function analysis(p) {
     const row = rowById.get(key(p.id));
     if (!row?.present || row.mtime !== p.mtime) throw Error("照片已变化");
     const m = JSON.parse(row.meta);
-    for (const k of ["labels", "faces", "analyzed"])
+    for (const k of ["labels", "faces", "analyzed", "visual", "sceneVersion", "faceVersion"])
       if (p[k] !== undefined) m[k] = p[k];
     stmt("UPDATE media SET meta=?, terms=? WHERE id=?").run(
       JSON.stringify(m),
@@ -350,10 +388,11 @@ function catalog(file, send = () => {}) {
           "tags",
           "people",
           "date",
-          "place",
+          "place","autoPlace","manualPlace",
           "note",
           "labels",
           "faces",
+          "fixedFaces", "fixedLabels", "visual", "sceneVersion", "faceVersion",
           "adj",
           "analyzed",
         ])
@@ -531,6 +570,8 @@ function catalog(file, send = () => {}) {
   }
   return {
     db,
+    setMaps,
+    visualPage,
     backupPage,
     prepareTrash: trash.prepareTrash,
     commitTrash: trash.commitTrash,

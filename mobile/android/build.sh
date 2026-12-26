@@ -15,7 +15,7 @@ javac --release 11 -classpath "$ANDROID_JAR" -encoding UTF-8 -d "$tmp/bin" src/s
 d8 --lib "$ANDROID_JAR" --min-api 28 --output "$tmp/dex" "$tmp/bin"/studio/luma/photos/*.class
 (cd "$tmp/dex";zip -q "$tmp/main.apk" classes.dex)
 zipalign -f 4 "$tmp/main.apk" "$tmp/aligned.apk"
-target="${OUT:-$PWD}/LumaPhotos-1.0.1-Android-Local.apk"
+target="${OUT:-$PWD}/LumaPhotos-1.1.0-Android.apk"
 apksigner sign --ks "$KEYSTORE" --ks-pass env:LUMA_PASS --v4-signing-enabled false --out "$target" "$tmp/aligned.apk"
 apksigner verify --verbose --print-certs "$target"
 aapt dump badging "$target" |head -14 || true

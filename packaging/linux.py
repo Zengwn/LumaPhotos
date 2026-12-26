@@ -5,7 +5,7 @@ root=stage/'Luma-Linux'
 out=Path(sys.argv[2]).absolute()
 def file(p,dst,mode='0644'):
     return {'src':str(p.resolve()),'dst':dst,'file_info':{'mode':int(mode,8)}}
-cfg={'name':'luma-photos','arch':'amd64','platform':'linux','version':'1.0.1','section':'graphics','priority':'optional','maintainer':'Luma','description':'Local photo and video library\n Offline desktop album with a local timeline.','vendor':'Luma','license':'See bundled notices','contents':[file(Path('packaging/linux.desktop'),'/usr/share/applications/luma-photos.desktop'),file(Path('assets/icon.png'),'/usr/share/icons/hicolor/512x512/apps/luma-photos.png')]}
+cfg={'name':'luma-photos','arch':'amd64','platform':'linux','version':'1.1.0','section':'graphics','priority':'optional','maintainer':'Luma','description':'Local photo and video library\n Offline desktop album with a local timeline.','vendor':'Luma','license':'See bundled notices','contents':[file(Path('packaging/linux.desktop'),'/usr/share/applications/luma-photos.desktop'),file(Path('assets/icon.png'),'/usr/share/icons/hicolor/512x512/apps/luma-photos.png')]}
 for p in sorted(root.rglob('*')):
     if not p.is_file():continue
     mode='04755' if p.name=='chrome-sandbox' else ('0755' if p.stat().st_mode&0o111 else '0644')
@@ -15,5 +15,5 @@ cfg['deb']={'compression':'gzip'}
 cfg['rpm']={'compression':'gzip'}
 config=stage/'linux.yaml'
 config.write_text(json.dumps(cfg))
-procs=[subprocess.Popen(['nfpm','package','-f',str(config),'-p',fmt,'-t',str(out/('LumaPhotos-1.0.1-Linux-x64.'+fmt))]) for fmt in ['deb','rpm']]
+procs=[subprocess.Popen(['nfpm','package','-f',str(config),'-p',fmt,'-t',str(out/('LumaPhotos-1.1.0-Linux-x64.'+fmt))]) for fmt in ['deb','rpm']]
 assert [p.wait() for p in procs]==[0,0]

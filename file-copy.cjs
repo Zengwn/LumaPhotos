@@ -131,7 +131,7 @@ function register({ app, ipcMain, dialog, BrowserWindow, clipboard }, invoke) {
           },
         );
         if (pick.canceled) return false;
-        dir = pick.filePaths[0];
+        dir = require("./offline.cjs").localPath(pick.filePaths[0]);
       }
       sessions.set(id, { dir, files: [], staged: [] });
       return true;

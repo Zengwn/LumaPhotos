@@ -124,7 +124,7 @@ function applyName() {
   const chinese =
     prefs.nameMode === "zh" ||
     (prefs.nameMode === "system" && /^zh(?:[-_]|$)/i.test(systemLanguage));
-  const label = chinese ? "光屿相册" : "Luma Photos";
+  const label = chinese ? editionName() : editionLabel();
   document.title = label;
   const brand = $("#appName");
   brand.textContent = label;
@@ -219,6 +219,7 @@ function nav() {
   $("[data-do=back]").disabled = !past.length;
   $("[data-do=forward]").disabled = !future.length;
   $("#tools").innerHTML =
+    btn("discover","search","智能搜索","aiButton","智能搜索") +
     btn("ai", "sparkles", "本地智能整理", "aiButton", "智能整理") +
     btn("refresh", "refreshCw", "刷新本机相册", "icon");
   $("nav").innerHTML =
@@ -441,11 +442,7 @@ function cards(page) {
         )
         .join("") +
       "</div>"
-    : page === "people"
-      ? '<div class="empty">' + icon("usersRound") +
-        '<h3>还没有人物分组</h3>在本机识别相似人脸，照片不会上传。' +
-        textbtn("ai", "智能整理 · 识别人物", "primary") + "</div>"
-      : '<div class="empty">' +
+    : '<div class="empty">' +
       icon("info") +
       "打开照片，点击「信息」添加人物、地点或标签。</div>";
 }
@@ -629,7 +626,7 @@ function option(id, label, entries, current) {
 }
 function settings() {
   modal(
-    "图库设置",
+    "图库设置 · "+editionName(),
     '<div class="row">' +
       icon("hardDrive") +
       "<div>系统相册 · " +
@@ -649,12 +646,12 @@ function settings() {
         "应用名称",
         [
           ["system", "跟随系统语言"],
-          ["zh", "光屿相册"],
-          ["en", "Luma Photos"],
+          ["zh", editionName()],
+          ["en", editionLabel()],
         ],
         prefs.nameMode,
       ) +
-      '<div class="note">仅切换窗口标题和侧栏名称，界面语言保持中文。版本 1.0.1</div>' +
+      '<div class="note">仅切换窗口标题和侧栏名称，界面语言保持中文。版本 1.1.0</div>' +
       option(
         "theme",
         "外观",
@@ -681,7 +678,7 @@ function settings() {
       '</div><p class="note">显卡偏好由系统及驱动决定。兼容模式停用照片着色器。</p>' +
       '<label><input id="memories" type="checkbox" ' +
       (prefs.memories ? "checked" : "") +
-      "> 显示时光回忆</label>" + textbtn("transfer", "备份与恢复"),
+      "> 显示时光回忆</label>",
     "apply",
     "保存设置",
   );
@@ -825,6 +822,7 @@ async function show(id, side = "") {
           "icon " + (side === "edit" ? "on" : ""),
         )
       : "") +
+    (!p.video && !p.trash ? btn("similar","search","相似照片"):"") +
     btn("details", "info", "信息", "icon " + (side === "info" ? "on" : "")) +
     (p.trash
       ? btn("restore", "undo2", "恢复")
@@ -1053,16 +1051,19 @@ async function action(el) {
         notify("视频原件在本机不可用");
       break;
 
-    case "showPeople":
+    case "discover": return discoveryDialog();
+    case "findVisual": return findVisual();
+    case "similar": slide(false); return findVisual(active);
+    case "viewVisual":
       dialog.close();
-      return go("people");
+      return openViewer(discovered[Number(v)].id,discovered);
     case "ai":
       if (busyScan) {
         notify("请等待读取完成");
         break;
       }
-      if (items.length && visible.some(p=>!p.video && !p.trash)) aiDialog();
-      else notify("当前范围没有可分析的照片，请打开全部照片或检查图库权限");
+      if (visible.length && $(".shot")) aiDialog();
+      else notify("请先打开包含照片的视图");
       break;
     case "analyze":
       return analyze();
@@ -1170,8 +1171,6 @@ async function action(el) {
       openViewer(cover.id, [cover, ...arr.filter((p) => p !== cover)], true);
       break;
     }
-    case "transfer": return transferPanel();
-    case "restoreData": return restoreData();
     case "settings":
       document.body.classList.add("fold");
       settings();
@@ -1411,7 +1410,11 @@ async function action(el) {
       );
       active.lat = raw ? c[0] : null;
       active.lon = raw ? c[1] : null;
+      active.manualPlace = !!place && place!==Places.locate(active.lat,active.lon);
+      active.autoPlace = active.manualPlace ? "" : place;
       if ($("#autoTags")) {
+        if (JSON.stringify(active.labels||[])!==JSON.stringify(list($("#autoTags").value))) active.fixedLabels=true;
+        if (JSON.stringify(active.faces||[])!==JSON.stringify(list($("#autoFaces").value))) active.fixedFaces=true;
         active.labels = list($("#autoTags").value);
         active.faces = list($("#autoFaces").value);
       }

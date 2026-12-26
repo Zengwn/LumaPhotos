@@ -1,7 +1,7 @@
 {
   "name": "luma-local-photos",
   "productName": "Luma Photos",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Offline photo library for the desktop",
   "author": "Luma",
@@ -16,7 +16,7 @@
     "electron-builder": "26.18.0"
   },
   "build": {
-    "appId": "studio.luma.localphotos",
+    "appId": "studio.luma.localphotos.standard",
     "files": [
       "index.html",
       "*.css",

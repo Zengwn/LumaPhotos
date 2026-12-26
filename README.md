@@ -1,126 +1,94 @@
-<p align="center">
-  <img src="assets/icon.png" alt="" width="76">
-</p>
+# Luma Photos · 光屿相册 1.1.0
 
-<h1 align="center">Luma Photos</h1>
+**An offline desktop photo manager that understands dates in folder names.** Browse a hard drive by year, person or place, even when old scans have no usable EXIF dates.
 
-**An offline photo manager and gallery for desktop and mobile. Search by place, group similar faces and browse local folders without a server, account or Docker.**
+[Releases](https://github.com/Zengwn/LumaPhotos/releases/tag/v1.1.0) · [简体中文](README.zh-CN.md) · [Discussions](https://github.com/Zengwn/LumaPhotos/discussions) · [Website](https://zengwn.github.io/LumaPhotos/)
 
-[Website](https://zengwn.github.io/LumaPhotos/) · [Discussions](https://github.com/Zengwn/LumaPhotos/discussions) · English · [简体中文](README.zh-CN.md) · [Desktop](docs/desktop.md) · [Mobile](mobile/README.md) · [FAQ](FAQ.md) · [Compare](Comparison.md) · [Roadmap](ROADMAP.md)
+![Luma Photos timeline with photos on the original drive](docs/screenshots/timeline.jpg)
 
-### Download 1.0.1
+## Scanned in 2024. Filed under 1998.
 
-[Windows x64](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Windows-x64-Setup.exe) · macOS [Apple silicon](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-macOS-AppleSilicon.pkg) / [Intel](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-macOS-Intel.pkg) · Linux x64 [DEB](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Linux-x64.deb) / [RPM](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Linux-x64.rpm)
+A scanner can tell you when a print was digitized. Your folder name may tell you when the photo was taken. Put a scan in **1998-10-01 秋游** and Luma Photos places it on **October 1, 1998**, even if the file has a 2024 scan date. If all you know is the year, use **1998**. Luma keeps the year without inventing a day.
 
-[Android test APK](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-Android-Local.apk) · [iOS unsigned IPA](https://github.com/Zengwn/LumaPhotos/releases/download/v1.0.1/LumaPhotos-1.0.1-iOS-Local-Unsigned.ipa) · [All releases and checksums](https://github.com/Zengwn/LumaPhotos/releases)
+![The Info panel shows the folder name as the date source](docs/screenshots/date.jpg)
 
-Desktop installers lack trusted signatures. macOS builds are not notarized. Sign the IPA before installing on an iPhone or iPad. The app interface is in Simplified Chinese.
+For linked desktop folders, the first valid source wins.
 
-![Luma Photos desktop timeline with an Alpine panorama and two rows of travel photos grouped by day](docs/screenshots/timeline.jpg)
-
-[Watch the 15-second tour](docs/tour.gif) · [Give feedback](https://github.com/Zengwn/LumaPhotos/issues)
-
-## Try it with your own photos
-
-| Platform | Where to start | What Luma stores |
+| Priority | Source | Example |
 | --- | --- | --- |
-| **Desktop** | Choose **Import → Link folder** (导入 → 关联目录). Pick a folder on your computer or an external drive. | A local index, thumbnails, and your annotations. Refresh to pick up changes. |
-| **Android & iOS** | Grant access to all photos or a selection where available. Open **Albums** (相册) to browse system albums. | Settings and organization data. Previews load on demand without a separate thumbnail library. |
+| 1 | Nearest enclosing folder with a recognized date | 1998-10-01 秋游, 1998-10 or 1998 |
+| 2 | Camera metadata or video creation time | EXIF DateTimeOriginal, CreateDate or movie header |
+| 3 | Date and optional time in the filename | IMG_20240229_123456.jpg |
+| 4 | Filesystem timestamps | Last modified, then created |
 
-> **Want to avoid duplicate files?** On desktop, use **Link folder**. The other import options and drag-and-drop copy media into a separate library. Keep your original drive connected to open full-size photos.
+Future dates and device metadata before 1960 are ignored. A date in a folder or filename may still describe a much older photo. Open **Info (信息)** to check the source or correct the catalog entry. The original file stays unchanged. Avoid naming a mixed collection after a single day because that folder can override valid camera dates. A copied file's timestamp is only a fallback.
 
-## Find a trip by what you remember
+## New in 1.1.0
 
-Try `东京 2026` (Tokyo, 2026) in the desktop demo. The search returns five photos. Save the same query as an album rule and new matches appear automatically.
+The Info panel identifies the dated folder used for a photo and explains how the date was chosen. For file timestamps, it flags why the estimate might be wrong. The import dialog now labels which actions save copies.
 
-- **Search by subject.** Run **Smart Organize** (智能整理) to generate scene and object tags locally. You can correct the results and add names or notes.
-- **Group similar faces.** Opt in for a single analysis run. Luma keeps the group labels and discards the face vectors after processing.
-- **Browse by location.** The map zooms to the area with the most photos within 25 km in the current view (current page for linked folders). Use the pin button to refocus or the expand button for the world. Select a cluster on the offline map to see photos taken nearby. Add coordinates manually when a camera left them out.
+![Desktop import choices and date-folder guidance](docs/screenshots/folders.jpg)
 
-<p align="center">
-  <a href="docs/screenshots/tags.jpg"><img src="docs/screenshots/tags.jpg" width="49%" alt="Desktop tag groups for lakes, mountains, flowers, and sunsets"></a>
-  <a href="docs/screenshots/map.jpg"><img src="docs/screenshots/map.jpg" width="49%" alt="Offline world map with photo clusters and location covers"></a>
-</p>
+## Try one folder
 
-## Browse while Luma organizes
+1. Pick **Import → Link folder (导入 → 关联目录)** on your computer. Luma indexes files in place and caches thumbnails locally. Other import modes can create copies.
+2. Open **Smart Organize (智能整理)**. Choose scene analysis and opt into face grouping if needed. You can minimize the app while it runs. Keep it open until indexing finishes.
+3. In Pro, enable the semantic index and try a Chinese description such as **雪山下的湖** (a lake beneath snowy peaks). You can also start with a similar photo.
 
-- Scroll to the bottom of a linked folder page to continue. Scroll to the top to return to the end of the previous page. Automatic page changes pause while selecting files.
-- Right-click a photo or selection to **Copy** the original files to the system clipboard or **Copy to…** a folder. The desktop app keeps existing files by adding a number to duplicate names.
-- Smart Organize keeps working when you switch apps or minimize the desktop window. Track progress on the Windows taskbar. To browse and search during analysis, choose **Run in background** (后台运行). The current view refreshes when the task finishes.
-- Luma looks up photo coordinates offline. It shows Chinese prefecture names where covered and labels nearby settlements as estimates elsewhere. On Android, enable the media location option under Settings to read embedded GPS.
+![Chinese semantic search and image search in Pro](docs/screenshots/search.jpg)
 
-## Back up and restore personal data
+## Choose an edition · 1.1.0
 
-1. In the desktop or standalone HTML app, save your settings, reconnect drives and refresh linked folders. Open **Settings → Export backup** (设置 → 导出备份). Reading every original to compute content fingerprints can take time.
-2. Share the JSON file privately. The recipient links or imports the same media and chooses **Restore backup** (恢复备份). Content matching tolerates moved and renamed files. Names help distinguish duplicates. Review the number of matches, albums and reusable analysis results before confirming. Offline, ambiguous and changed files may be skipped.
-3. By default, Luma merges favorites, tags, people, automatic labels, face groups and albums. It keeps existing local notes, locations, adjustments and manual dates. Optionally overwrite matching annotations or keep your current preferences. Export your own backup before overwriting.
+| | Luma Photos | Luma Photos Pro |
+| --- | --- | --- |
+| Best for | Browsing and organizing a family archive | Searching by what you remember seeing |
+| Timeline, date sources, offline map, optional face grouping | Yes | Yes |
+| Image search | Tags, scene labels and visual similarity | Adds Chinese-CLIP ViT-B/16 and HNSW retrieval |
+| Object and face analysis | Lightweight MobileNet and Tiny Face | YOLOX-Tiny, SSD MobileNet and density-based face grouping |
 
-The unencrypted file includes manual and rule-based albums, recognition results and preferences. It can contain filenames, names, locations and notes. Share it only with trusted people. Media, cached previews, samples, folder permissions and deletion states stay out of the backup. Repeat the transfer to share later changes.
+Models run locally. Pro uses CPU WebAssembly for ONNX inference in this version. Optional SCRFD and ArcFace weights are not included. Results can be wrong, especially for small faces. Check suggested groups before naming them.
 
-## Review Trash before deleting files
+## See your trips by district
 
-Moving a photo to **Trash** (回收站) leaves the original in place. Select **Restore** (恢复) to bring it back. Delete one item from the viewer or select several in Trash. **Empty Trash** (清空回收站) includes all pages of the current library, even items hidden by search or filters.
+![Shanghai example with Pudong and Huangpu grouped separately](docs/screenshots/map.png)
 
-- **Linked folder** — Check the folder, file count and paired MOV clips in the confirmation dialog. **Permanently delete originals** (永久删除原件) removes files directly from disk, bypassing the system recycle bin. Cancel to keep them.
-- **Copy library and standalone HTML** — **Delete copies only** (仅删除副本) keeps the original files. In browsers with writable directory access, select **Choose original folder** (选择原件目录), grant access and review the matching paths. Confirm again to permanently delete the listed originals and copies. Luma skips unmatched or changed files. Without directory access, only the copies can be removed.
+The offline map groups geotagged photos by district where boundaries are available in China. For example, two visits to Pudong share one marker. No separate map pack is required. Markers represent areas. Original GPS coordinates and manually entered locations are retained. Coverage varies near boundaries. Overseas locations are often estimates based on nearby towns.
 
-## Recover dates from folders and filenames
+## Downloads
 
-Luma checks the nearest dated folder first, even when the camera recorded a different date. It then checks media metadata or the system photo library, the filename, and finally file timestamps.
+Open [GitHub Releases](https://github.com/Zengwn/LumaPhotos/releases/tag/v1.1.0). Choose the filename with **-Pro-** for the larger model bundle. The desktop UI is in Chinese, with Chinese and English app names.
 
-**The January 1, 1960 cutoff applies only to capture metadata.** Luma skips earlier EXIF dates, video creation dates and system photo library capture dates. A date of December 31, 1959 falls back to the next source. January 1, 1960 is accepted. Dated folders, filenames, file timestamps and manual corrections can still refer to earlier years. Dates later than today are ignored. Refresh linked folders once after updating. Open **Info** (信息) to see which source it used or to correct the date without rewriting the original.
-
-| File and available metadata | Timeline entry |
+| Platform | Package |
 | --- | --- |
-| `2020-08-15/IMG_20240229_123456.jpg` (EXIF 2018) | August 15, 2020, from the folder |
-| `IMG_20240229_123456.jpg` | February 29, 2024 at 12:34:56 |
-| `旅行_2017年5月4日.jpg` | May 4, 2017, date only |
-| `DSC_0301.jpg` | The file’s modification time, when available |
+| Windows x64 | Setup EXE or portable ZIP |
+| macOS 13+ | Apple Silicon or Intel PKG |
+| Linux x86-64 | DEB or RPM |
+| Desktop browser | Single offline HTML file, no server required |
+| Android | Test-signed APK |
+| iPhone / iPad | Unsigned IPA for devices or a separate Simulator ZIP for Xcode on Mac |
 
-## View and adjust originals on desktop
+Back up personal settings and close the other edition first. Desktop editions share a library profile. Installers lack trusted publisher signatures and macOS notarization. The simulator uses its own photo library. See [installation notes](docs/Install.md) and [demo photo credits](docs/Photo-credits.txt). Screenshots use sample dates, subjects and locations.
 
-Luma reads all eight EXIF orientation values in JPEG photos, including mirrored shots. Thumbnails, the viewer and exported PNGs show the same orientation. The Info panel identifies the correction. Downloading the original preserves its pixels and metadata.
 
-Preview HEIC images and supported RAW files. Play the motion clip of a Live Photo when the still and MOV share a name and folder. Adjust brightness, contrast, and saturation, then export a separate PNG.
+### Want to try it before installing?
 
-The viewer offers power-saving and high-performance WebGL 2 preferences for integrated and discrete GPUs. The system selects the adapter. Canvas 2D provides a fallback.
+Download the HTML file and open it locally in a desktop browser. Choose a folder to keep the path available for date recognition. The default temporary session ends on reload or close. Export your changes first. To keep local copies, explicitly open the browser copy library. Clearing site data can remove those copies.
 
-<p align="center">
-  <a href="docs/screenshots/capture-time.jpg"><img src="docs/screenshots/capture-time.jpg" width="46%" alt="Info panel showing the date and time recovered from IMG_20240229_123456.jpg"></a>
-  <a href="docs/screenshots/editor.jpg"><img src="docs/screenshots/editor.jpg" width="52%" alt="A Kyoto street at dusk with brightness, contrast, and saturation controls"></a>
-</p>
+## Get 1.1.0
 
-## Browse on your phone
+| Platform | Luma Photos | Luma Photos Pro |
+|---|---|---|
+| Windows x64 | [EXE](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Windows-x64-Setup.exe) | [EXE](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-Windows-x64-Setup.exe) |
+| Windows portable | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Windows-x64.zip) | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-Windows-x64.zip) |
+| macOS · Apple Silicon | [PKG](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-macOS-AppleSilicon.pkg) | [PKG](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-macOS-AppleSilicon.pkg) |
+| macOS · Intel | [PKG](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-macOS-Intel.pkg) | [PKG](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-macOS-Intel.pkg) |
+| Debian / Ubuntu | [DEB](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Linux-x64.deb) | [DEB](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-Linux-x64.deb) |
+| Fedora / RPM | [RPM](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Linux-x64.rpm) | [RPM](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-Linux-x64.rpm) |
+| Android | [APK](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Android.apk) | [APK](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-Android.apk) |
+| iOS | [IPA](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-iOS-Unsigned.ipa) | [IPA](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-iOS-Unsigned.ipa) |
+| Xcode · iOS Simulator | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-iOS-Simulator.zip) | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-iOS-Simulator.zip) |
+| HTML | [HTML](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0.html) | [HTML](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0.html) |
 
-Swipe through photos, pinch to zoom, or hide an item in Luma without deleting it from the system library. Each device keeps its own albums and annotations. Luma does not sync or back up originals. On iOS, items available only in iCloud may need to be downloaded in Photos first.
+[Source · 完整源码](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Source.zip) · [SHA-256](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/SHA256SUMS.txt) · [Changelog · 更新说明](RELEASE.md)
 
-<p align="center">
-  <img src="docs/screenshots/mobile-timeline.jpg" width="30%" alt="Mobile timeline grouped by day">
-  <img src="docs/screenshots/mobile-albums.jpg" width="30%" alt="System albums shown as a grid of travel destinations">
-  <img src="docs/screenshots/mobile-viewer.jpg" width="30%" alt="Full-screen mobile viewer with a Santorini photo and filmstrip">
-</p>
-
-<sub>Desktop screenshots come from the running Electron app. Mobile screenshots show the shared app interface with a simulated photo library. Both use <a href="CREDITS.txt">sample photographs</a> with illustrative dates and places.</sub>
-
-## Install or build
-
-| Platform | Version 1.0.1 |
-| --- | --- |
-| Windows x64 | All-users EXE installer. Defaults to `C:\Program Files\Luma Photos` and requires administrator approval. |
-| macOS 13+ | Separate PKGs for Apple silicon and Intel |
-| Linux x64 | DEB or RPM |
-| Android 9+ | Test-signed APK |
-| iOS 16.4+ | Build and sign in Xcode. The unsigned IPA cannot be installed directly. |
-
-Desktop installers lack trusted distribution signatures. The macOS packages are not notarized. See the [desktop guide](docs/desktop.md) for installation and backup instructions and the [mobile guide](mobile/README.md) for signing and test coverage.
-
-To run the desktop app from the repository root, use Node.js 24 and npm. The first install downloads dependencies. The demo library opens on first launch.
-
-```sh
-npm ci
-npm start
-```
-
-[Desktop checksums](SHA256SUMS.txt) · [Mobile checksums](mobile/SHA256SUMS.txt) · [Photo credits and third-party components](CREDITS.txt)
-
-[Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/Zengwn/LumaPhotos/issues/new/choose) · [Star history](https://www.star-history.com/#Zengwn/LumaPhotos&Date)
+The source archive contains both editions and their offline models. Extract it, run `python restore.py` with Python 3.11+, then run `npm ci` and `npm start` in Base or Pro using Node.js 24.

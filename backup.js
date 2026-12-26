@@ -20,6 +20,20 @@ const userBackup=(()=>{
       v[k]=p[k]??[];
       check(Array.isArray(v[k])&&v[k].every(string));
     }
+    v.fixedLabels=!!p.fixedLabels; v.fixedFaces=!!p.fixedFaces;
+    v.sceneVersion=[1,2,3].includes(p.sceneVersion)?p.sceneVersion:0;
+    v.faceVersion=[1,2,3,4,5].includes(p.faceVersion)?(p.faceVersion>=4?4:Math.min(p.faceVersion,2)):0;
+    v.visual=null;
+    if(p.visual){
+      const {code,colors,hints}=p.visual;
+      check(string(code)&&/^[A-Za-z0-9+/]{1366}==$/.test(code));
+      for(const arr of [colors,hints])check(Array.isArray(arr)&&arr.length<=10&&arr.every(x=>string(x)&&x.length<100));
+      v.visual={code,colors,hints};
+      if(p.visual.objects) {
+        check(Array.isArray(p.visual.objects)&&p.visual.objects.length<=24&&p.visual.objects.every(a=>Array.isArray(a)&&a.length===3&&a.every(t=>string(t)&&t.length<40)));
+        v.visual.objects=p.visual.objects;
+      }
+    }
     check(string(v.note)&&string(v.place));
     check(v.adj===null||(Array.isArray(v.adj)&&v.adj.length===3&&v.adj.every(x=>Number.isFinite(x)&&Math.abs(x)<=100)));
     for(const k of ["lat","lon"])check(v[k]===null||(Number.isFinite(v[k])&&Math.abs(v[k])<=(k==="lat"?90:180)));
@@ -32,7 +46,7 @@ const userBackup=(()=>{
   }
   function options(p){
     const out={};
-    for(const [k,allowed] of Object.entries({theme:["dark","light","system"],view:["flow","grid"],
+    for(const [k,allowed] of Object.entries({matchLevel:[".42",".46",".50"],theme:["dark","light","system"],view:["flow","grid"],
       nameMode:["system","zh","en"],gpu:["cpu","low-power","high-performance","default"],
       demo:[true,false],memories:[true,false]}))if(allowed.includes(p[k]))out[k]=p[k];
     if(Number.isInteger(p.cols)&&p.cols>=2&&p.cols<=16)out.cols=p.cols;
@@ -122,7 +136,7 @@ const userBackup=(()=>{
       const patch={...v};
       if(!overwrite){
         for(const k of lists)patch[k]=[...new Set([...(p[k]||[]),...v[k]])];
-        for(const k of ["fav","analyzed","adj","note"])patch[k]=p[k]||v[k];
+        for(const k of ["fav","analyzed","adj","note","fixedLabels","fixedFaces","sceneVersion","faceVersion","visual"])patch[k]=p[k]||v[k];
         if(p.place||p.lat!=null)for(const k of ["place","lat","lon"])delete patch[k];
         if(p.timeSource==="manual")for(const k of ["timeSource","date","time"])delete patch[k];
       }

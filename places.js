@@ -1,10 +1,13 @@
-// All lookups run on device. Only claim a prefecture for a polygon hit.
+// WGS84 county polygons first, then prefectures and settlement estimates.
 // Elsewhere show the nearest indexed settlement explicitly as an approximation.
 const Places = (() => {
   const [polygons, towns, regions] =
     typeof module !== "undefined" && module.exports
       ? require("./vendor/places.js")
       : PlaceData;
+  const node=typeof module!=="undefined"&&module.exports;
+  const districts=node?require("./vendor/counties.js"):DistrictData;
+  const [names,provinces]=node?require("./vendor/localnames.js"):LocalNames;
   const countries = new Intl.DisplayNames(["zh-Hans"], { type: "region" });
   const numeric = /^\s*-?[\d.]+\s*[,，]\s*-?[\d.]+\s*$/;
   const grid = new Map();
@@ -28,7 +31,7 @@ const Places = (() => {
     }
     return hit;
   }
-  function locate(lat, lon) {
+  function baseName(lat, lon) {
     if (
       !Number.isFinite(lat) ||
       !Number.isFinite(lon) ||
@@ -73,13 +76,57 @@ const Places = (() => {
     );
     return [...new Set(parts)].join(" · ") + "附近";
   }
+  const cells=new Map();
+  for(const area of districts){
+    for(let j=Math.floor(area[2]);j<=Math.floor(area[4]);j++){
+      for(let i=Math.floor(area[1]);i<=Math.floor(area[3]);i++){
+        const key=j*360+i;
+        if(!cells.has(key))cells.set(key,[]);
+        cells.get(key).push(area);
+      }
+    }
+  }
+  function district(lat,lon){
+    for(const area of cells.get(Math.floor(lat)*360+Math.floor(lon))||[]){
+      if(lon<area[1]||lat<area[2]||lon>area[3]||lat>area[4])continue;
+      if(area[7].reduce((odd,r)=>odd!==inside(lon*1e5,lat*1e5,r),false))return area;
+    }
+  }
+  function localized(lat,lon){
+    const cos=Math.max(.03,Math.cos(lat*Math.PI/180));
+    let distance=16,found;
+    for(let j=Math.floor(lat)-1;j<=Math.floor(lat)+1;j++){
+      const span=Math.ceil(.15/cos);
+      for(let i=Math.floor(lon)-span;i<=Math.floor(lon)+span;i++){
+        for(const t of names[(j+90)*360+((i+540)%360)]||[]){
+          const dx=Math.abs(t[0]/1e4-lon);
+          const km=111.195*Math.hypot(Math.min(dx,360-dx)*cos,t[1]/1e4-lat);
+          if(km<distance){distance=km;found=t}
+        }
+      }
+    }
+    if(!found)return "";
+    const parts=[countries.of(found[2].slice(0,2)),provinces[found[2]],found[3]].filter(Boolean);
+    return [...new Set(parts)].join(" · ")+"附近";
+  }
+  function locate(lat,lon){
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(!lat&&!lon))return "";
+    const d=district(lat,lon);
+    if(d)return d[0];
+    const base=baseName(lat,lon);
+    if(base.startsWith("中国 · ")){
+      if(!/[a-z]/i.test(base))return base;
+      return base.split(" · ").filter(t=>/[\u3400-\u9fff]/.test(t)).join(" · ");
+    }
+    return localized(lat,lon)||base;
+  }
   function refresh(p) {
-    if (p.place && !numeric.test(p.place)) return false;
+    if (p.manualPlace || (p.place && !numeric.test(p.place) && p.place!==p.autoPlace && p.place!==baseName(p.lat,p.lon))) return false;
     if (numeric.test(p.place) && !Number.isFinite(p.lat))
       [p.lat, p.lon] = p.place.split(/[,，]/).map(Number);
     const name = locate(p.lat, p.lon);
     if (name === (p.place || "")) return false;
-    p.place = name;
+    p.autoPlace = p.place = name;
     return true;
   }
   function edit(p, text, lat, lon) {
@@ -91,6 +138,6 @@ const Places = (() => {
       return text;
     return locate(lat, lon);
   }
-  return { locate, refresh, edit };
+  return { locate, refresh, edit, district };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = Places;

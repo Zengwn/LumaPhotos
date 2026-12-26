@@ -216,7 +216,7 @@ function applyName() {
   const chinese =
     prefs.nameMode === "zh" ||
     (prefs.nameMode === "system" && /^zh(?:[-_]|$)/i.test(systemLanguage));
-  const label = chinese ? "光屿相册" : "Luma Photos";
+  const label = chinese ? editionName() : editionLabel();
   document.title = label;
   const brand = $("#appName");
   brand.textContent = label;
@@ -313,7 +313,8 @@ function nav() {
   $("[data-do=forward]").disabled = !future.length;
   $("#tools").innerHTML =
     (linked ? btn("scan", "refreshCw", "增量扫描") : "") +
-    btn("ai", "sparkles", "本地智能整理", "aiButton", "智能整理") +
+    btn("discover","search","智能搜索与以图搜图","aiButton","智能搜索") +
+    btn("ai", "sparkles", "本地智能整理 · " + editionName(), "aiButton", "智能整理") +
     btn("import", "upload", "导入照片或文件夹", "primary", "导入");
   $("nav").innerHTML =
     section("资料库") +
@@ -750,6 +751,8 @@ function settings() {
   let n = items.filter((p) => !p.demo);
   modal(
     "图库设置",
+    '<div class="inset"><b>'+editionName()+'</b><p class="note">'+(LUMA_PRO?"COCO-SSD Lite 物体检测 · SSD MobileNet V1 人脸检测":"MobileNet 场景识别 · Tiny Face 人脸检测")+'<br>内置离线区县地图，识别与搜索在本机运行。</p></div>' +
+    (window.desktop?.faceStore ? textbtn("clearMemory","清除所有加密人物特征","btn"):"")+
     '<div class="row">' +
       icon("hardDrive") +
       "<div>副本图库 · " +
@@ -757,7 +760,7 @@ function settings() {
       ' 项<p class="note">媒体副本 ' +
       bytes(n.reduce((a, p) => a + p.size + (p.clipSize || 0), 0)) +
       "，含回收站</p></div></div>" +
-      '<div class="inset"><b>备份与恢复</b><p class="note">配置、相册、智能标签、人物分组及个人标注。仅导出数据，不含照片。备份含人名、位置和备注，请仅交给可信用户。</p><div class="row">' +
+      '<div class="inset"><b>备份与恢复</b><p class="note">配置、相册、智能标签、人物分组及个人标注。仅导出数据，不含照片。备份含场景索引、人名、位置和备注，不含人脸向量，请仅交给可信用户。</p><div class="row">' +
       textbtn("makeBackup","导出备份","btn") + textbtn("loadBackup","恢复备份","btn") + '</div></div>' +
       (n.some((p) => !p.timeSource && !p.trash)
         ? textbtn("reviewDates", "校正旧版副本时间", "btn")
@@ -767,12 +770,12 @@ function settings() {
         "应用名称",
         [
           ["system", "跟随系统语言"],
-          ["zh", "光屿相册"],
-          ["en", "Luma Photos"],
+          ["zh", editionName()],
+          ["en", editionLabel()],
         ],
         prefs.nameMode,
       ) +
-      '<div class="note">仅切换窗口标题和侧栏名称，界面语言保持中文。版本 1.0.1</div>' +
+      '<div class="note">仅切换窗口标题和侧栏名称，界面语言保持中文。版本 1.1.0</div>' +
       option(
         "theme",
         "外观",
@@ -825,7 +828,7 @@ function importDialog() {
           "folderInput",
           "关联目录",
           "option on",
-          "<div><b>关联目录 · 不复制原件</b><small>按需读取，可增量扫描</small></div>",
+          "<div><b>关联目录 · 不复制原件</b><small>直接浏览电脑或移动硬盘中的原文件，可增量扫描</small></div>",
         )
       : "") +
       btn(
@@ -833,16 +836,16 @@ function importDialog() {
         "imagePlus",
         "选择照片或视频",
         "option",
-        "<div><b>照片和视频</b><small>可以一次选择多个文件</small></div>",
+        "<div><b>照片和视频 · 保存副本</b><small>可以一次选择多个文件</small></div>",
       ) +
       btn(
         "folder",
         "folderPlus",
         "导入文件夹",
         "option",
-        "<div><b>整个文件夹</b><small>保留子目录的相对路径</small></div>",
+        "<div><b>整个文件夹 · 保存副本</b><small>保留子目录的相对路径</small></div>",
       ) +
-      '<div class="note">选择文件或整个文件夹会导入到副本图库。关联目录不复制原件。确认永久删除后才会删除磁盘文件。首次导入成功后自动隐藏示例图库。也可以把文件拖到窗口中。</div>',
+      '<div class="note"><b>整理老照片</b><br>文件夹名里的有效日期优先于拍摄信息。比如“1998-10-01 秋游”里的扫描件会排到那一天。跨多天的合集请避免用单日命名。<br>关联目录的永久删除操作会在确认后删除磁盘原件。</div>',
   );
 }
 async function readCapture(name, file, video, modified, folder) {
@@ -1015,6 +1018,7 @@ async function mediaInfo(file, small = true, streamUrl = "") {
       modified: file.lastModified,
       camera: [meta.Make, meta.Model].filter(Boolean).join(" "),
       place: Places.locate(meta.latitude, meta.longitude),
+      autoPlace: Places.locate(meta.latitude, meta.longitude),
       lat: meta.latitude ?? null,
       lon: meta.longitude ?? null,
       added: Date.now(),
@@ -1195,6 +1199,31 @@ function slide(on) {
   if (on) slideTimer = setTimeout(() => advance(1), 3600);
 }
 let sequence = [];
+function dateSourceCard(p) {
+  const source=p.timeSource || (p.demo ? "demo" : "legacy");
+  let label=CaptureTime.labels[source] || "旧版记录";
+  const date=p.date || "";
+  const precision=date.length===4?"仅年份":date.length===7?"仅年月":!p.time&&date.length===10?"仅日期":"";
+  let hint=({
+    folder:"目录日期优先于照片或视频中的时间。",
+    filename:"从文件名推算，建议核对拍摄日期。",
+    modified:"复制或编辑可能改变修改时间，请核对。",
+    created:"文件创建时间可能晚于实际拍摄时间。",
+    manual:"此日期由你手动设置，仅保存在图库中。",
+    unknown:"缺少可靠日期，可在上方手动补充。",
+    movie:"读取自视频的创建时间。",
+    DateTimeOriginal:"读取自拍摄设备记录的时间。",
+    CreateDate:"采用照片元数据里的创建时间。"
+  })[source];
+  if (source==="folder" && p.folder) {
+    const nearest=String(p.folder).split(/[\\/]/).reverse().find(x=>CaptureTime.folderDate(x));
+    if(nearest && CaptureTime.folderDate(nearest).date===date)
+      hint="采用目录「"+nearest+"」中的日期，优先于拍摄信息。";
+  }
+  return '<div id="timeOrigin" class="dateHint"><b>时间来源 · '+esc(label)+(precision?" · "+precision:"")+'</b>'+
+    (hint?'<div>'+esc(hint)+'</div>':'')+
+    '<details><summary>日期是怎么确定的？</summary><div>从当前文件夹向上查找，采用最近的有效日期目录。其次看拍摄信息，再看文件名，最后参考修改时间和创建时间。自动识别跳过未来日期和早于 1960 年的设备时间。只知道年份或年月时，不会补上具体日期。</div></details></div>';
+}
 function openViewer(id, arr = visible, auto = false) {
   sequence = arr.slice();
   slide(auto);
@@ -1296,6 +1325,7 @@ async function show(id, side = "") {
           "icon " + (side === "edit" ? "on" : ""),
         )
       : "") +
+    (!p.video && !p.trash ? btn("similar","search","查找相似照片") : "") +
     btn("details", "info", "信息", "icon " + (side === "info" ? "on" : "")) +
     btn("download", "download", "导出原件") +
     (p.trash
@@ -1345,12 +1375,7 @@ async function show(id, side = "") {
         "date",
       ) +
       field("clock", "拍摄时刻", p.time || "", "", "time") +
-      '<div class="note" id="timeOrigin">时间来源 · ' +
-      esc(
-        CaptureTime.labels[p.timeSource] || (p.demo ? "示例数据" : "旧版记录"),
-      ) +
-      (p.time ? "" : " · 仅日期") +
-      "</div>" +
+      dateSourceCard(p) +
       field("location", "地点", p.place) +
       "<details><summary>查看或修改坐标</summary>" +
       field(
@@ -1502,7 +1527,7 @@ async function action(el) {
     aiBusy &&
     [
       "ai",
-      "analyze",
+      "analyze","clearMemory","confirmMemory","apply",
       "link",
       "unlink",
       "unlinkYes",
@@ -1540,6 +1565,18 @@ async function action(el) {
   switch (act) {
     case "copyFiles":
       return copyFiles(copyItems, v);
+    case "clearMemory":
+      return modal("清除加密人物特征？","所有图库已保存的比对特征都会删除，已有分组和照片将保留。","confirmMemory","清除");
+    case "confirmMemory":
+      await window.desktop.faceStore("clear","copy");
+      dialog.close();
+      return notify("加密人物特征已清除");
+    case "discover": return discoveryDialog();
+    case "findVisual": return findVisual();
+    case "similar": slide(false); return findVisual(active);
+    case "viewVisual":
+      dialog.close();
+      return openViewer(discovered[Number(v)].id,discovered);
     case "ai":
       if (busyScan || importing) {
         notify("请等待导入或扫描完成");
@@ -1923,7 +1960,11 @@ async function action(el) {
       );
       active.lat = raw ? c[0] : null;
       active.lon = raw ? c[1] : null;
+      active.manualPlace = !!place && place!==Places.locate(active.lat,active.lon);
+      active.autoPlace = active.manualPlace ? "" : place;
       if ($("#autoTags")) {
+        if (JSON.stringify(active.labels||[])!==JSON.stringify(list($("#autoTags").value))) active.fixedLabels=true;
+        if (JSON.stringify(active.faces||[])!==JSON.stringify(list($("#autoFaces").value))) active.fixedFaces=true;
         active.labels = list($("#autoTags").value);
         active.faces = list($("#autoFaces").value);
       }
@@ -2158,6 +2199,7 @@ async function start() {
   if (/Mac/.test(navigator.platform)) $("kbd").textContent = "⌘ K";
   $("#mag").innerHTML = icon("search");
   db = await openDB();
+  try { await window.localFiles?.run("setMaps",{}); } catch(e) { console.warn(e);notify("地点索引更新失败"); }
   const state = await read("config", "state");
   if (state) {
     Object.assign(prefs, state.prefs);
@@ -2207,6 +2249,7 @@ async function start() {
     console.warn(e);
   }
   render();
+
 }
 start().catch((e) => {
   console.error(e);

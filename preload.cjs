@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("desktop", {
   language: ipcRenderer.sendSync("system-language"),
+  faceStore: (op, scope, data) => ipcRenderer.invoke("face-store", op, scope, data),
   gpuState: () => ipcRenderer.invoke("gpuState"),
   analysisProgress: (value) => ipcRenderer.invoke("analysis-progress", value),
 });

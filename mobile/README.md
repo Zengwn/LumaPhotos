@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [简体中文](README.zh-CN.md)
 
-Version 1.0.1, build 10101. On Android, Luma reads photos and videos through MediaStore. On iOS it uses PhotoKit. The two native apps share the interface in `Shared/`.
+Version 1.1.0. On Android, Luma reads photos and videos through MediaStore. On iOS it uses PhotoKit. The two native apps share the interface in `Shared/`.
 
 ## Open your library
 
@@ -24,7 +24,7 @@ On Android, choose **Settings → Read capture locations** (读取照片和视�
 
 ## Android 9 and later
 
-The 1.0.1 APK uses a test signature. The manifest requests media read access and declares no internet or media write permission. The previous test key is unavailable. A build signed with your own key cannot update an existing installation signed with a different key.
+The 1.1.0 APK uses a test signature. The manifest requests media read access and declares no internet or media write permission. The previous test key is unavailable. A build signed with your own key cannot update an existing installation signed with a different key.
 
 For a local build, use JDK 21, Android SDK Platform 35, Build Tools 36, Bash, and zip. Create or select a private PKCS12 keystore with a single key and matching key and store passwords. Keep the keystore outside the repository. From the `mobile` directory, run the following in Bash.
 
@@ -38,7 +38,7 @@ bash android/build.sh
 unset LUMA_PASS
 ```
 
-The script verifies its output at `android/LumaPhotos-1.0.1-Android-Local.apk`.
+The script verifies its output at `android/LumaPhotos-1.1.0-Android.apk`.
 
 ## iOS 16.4 and later
 
@@ -57,17 +57,3 @@ The Android build passed signature and archive checks. The prebuilt iOS binaries
 With Python Playwright, Chromium, and WebKit installed, run `python3 tests/mobile.py` from this directory. The tests simulate 369 library entries and exercise permissions, paging, dates, favorites, hiding, and storage. They do not exercise native playback or system permission dialogs.
 
 [Package checksums](SHA256SUMS.txt) · [Credits](Shared/CREDITS.txt)
-
-## Local mobile update · 1.0.1
-
-The map opens around the densest 25 km photo neighbourhood. Returning to the foreground defers library refresh until active analysis finishes. The OS may suspend or end a background app.
-
-In Settings choose 备份与恢复. Copy the entire plain text to a private file, or paste a trusted mobile backup, check the match count and confirm. Only accessible assets are included. Matching uses name, dimensions, media type, duration and available size. Ambiguous matches are skipped. Albums are merged by name and rule. Matching annotations and display preferences are overwritten. This format is separate from desktop backups. It may contain private location and face labels. Large libraries can exceed clipboard limits. Keep the original app data until you verify restoration.
-
-The Android Local APK uses the same test certificate as the preceding Local build (SHA-256 9372255c58bc773bc879326ff3fbde2697d9b5d2be95bf01b1b577163b450f03).
-
-## Android and iOS face grouping
-
-Tap 智能整理 in the Photos toolbar, or open 更多 → 人物 and use 智能整理 · 识别人物. Face grouping is preselected. The People page defaults to faces only. Confirm the scope and tap 开始分析. Videos and hidden items are skipped. View the results under 更多 → 人物. Group numbers are local to each run. Analyze related photos together. Small or occluded faces and profiles may be missed.
-
-On iOS, allow photo access and download cloud-only photos in Apple Photos before analysis if local previews are unavailable.

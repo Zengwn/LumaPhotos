@@ -65,6 +65,7 @@ function init() {
     }
     if (
       [
+        "visualPage","setMaps",
         "backupPage",
         "roots",
         "page",

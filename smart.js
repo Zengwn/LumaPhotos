@@ -230,48 +230,116 @@ const smart = (() => {
     );
     loaded = true;
   }
-  async function predict(img, scenes, faces) {
+  // Reuse the classifier's global pooled representation for visual retrieval.
+  let joint;
+  function crop(img, x, y, w, h, size) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    canvas.getContext("2d").drawImage(img, x, y, w, h, 0, 0, size, size);
+    return canvas;
+  }
+  function attributes(img) {
+    const data = crop(img, 0, 0, img.naturalWidth || img.width, img.naturalHeight || img.height, 32)
+      .getContext("2d").getImageData(0,0,32,32).data;
+    const histogram = new Map();
+    for (let i=0; i<data.length; i+=4) {
+      const [r,g,b] = data.subarray(i,i+3);
+      const hi = Math.max(r,g,b), d = hi-Math.min(r,g,b);
+      let color = hi < 50 ? "黑色" : hi > 212 ? "白色" : "灰色";
+      if (hi>55 && d>32 && d/hi>.2) {
+        const hue = (360+60*(hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d))%360;
+        color = hue<14||hue>=344?"红色":hue<42?"橙色":hue<70?"黄色":hue<163?"绿色":
+          hue<190?"青色":hue<253?"蓝色":hue<300?"紫色":"粉色";
+      }
+      histogram.set(color,(histogram.get(color)||0)+1);
+    }
+    return [...histogram].filter(([,n])=>n>=180).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k])=>k);
+  }
+  async function predict(img, scenes, faces, enhanced = false) {
     await setup();
-    let result = { labels: [], vectors: [] },
-      tf = faceapi.tf;
+    const result = { labels: [], vectors: [] }, tf = faceapi.tf;
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const side = Math.min(w,h);
+    const votes = new Map();
     if (scenes) {
-      const pred = tf.tidy(() =>
-        net.predict(
-          tf.image
-            .resizeBilinear(tf.browser.fromPixels(img), [224, 224], true)
-            .toFloat()
-            .div(127.5)
-            .sub(1)
-            .expandDims(),
-        ),
-      );
-      const values = Array.from(await pred.data());
-      pred.dispose();
-      const top = values
-        .map((p, i) => [p, i])
-        .sort((a, b) => b[0] - a[0])
-        .slice(0, 3);
-      for (const [score, i] of top)
-        if (score >= 0.11 && score >= top[0][0] * 0.45) {
-          const cn = tag(i);
-          if (cn) result.labels.push(...cn.split(" "));
-          else if (score > 0.72)
-            result.labels.push(classes[i].replaceAll("_", " "));
-        }
-      result.labels = [...new Set(result.labels)];
+      if (enhanced && !joint) {
+        const pool = net.layers.find(l=>l.getClassName()==="GlobalAveragePooling2D");
+        joint = tf.model({inputs:net.inputs, outputs:[net.outputs[0],pool.output]});
+      }
+      const views = [crop(img,0,0,w,h,224)];
+      if (enhanced) {
+        const s = side*.86;
+        views.push(crop(img,(w-s)/2,(h-s)/2,s,s,224));
+      }
+      const probs = new Float32Array(classes.length);
+      let vector;
+      for (const view of views) {
+        const out = tf.tidy(()=>{
+          const input=tf.browser.fromPixels(view).toFloat().div(127.5).sub(1).expandDims();
+          return enhanced ? joint.predict(input) : [net.predict(input)];
+        });
+        try {
+          const values=await out[0].data();
+          for(let i=0;i<values.length;i++) probs[i]+=values[i]/views.length;
+          if (enhanced) {
+            const values=await out[1].data();
+            vector ||= new Float32Array(values.length);
+            for(let i=0;i<values.length;i++) vector[i]+=values[i]/views.length;
+          }
+        } finally { out.forEach(t=>t.dispose()); }
+      }
+      const top = Array.from(probs,(p,i)=>[p,i]).sort((a,b)=>b[0]-a[0]);
+      // Category votes combine multiple breeds.
+      for (const [score,i] of top.slice(0,16)) {
+        if (score < .012) break;
+        const cn=tag(i);
+        const words=cn?cn.split(" "):score>.72?[classes[i].replaceAll("_"," ")]:[];
+        for (const label of words) votes.set(label, (votes.get(label)||0)+score);
+      }
+      // Add probabilities for breeds belonging to the same superclass.
+      result.labels = [...votes].filter(([,score])=>score>=.12 && score>=top[0][0]*.42)
+        .sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label])=>label);
+      if (enhanced) {
+        const max=Math.max(...vector,1e-8);
+        result.visual = {
+          code:btoa(String.fromCharCode(...vector.map(x=>Math.round(255*x/max)))),
+          colors:attributes(img),
+          hints:[...votes].filter(([,score])=>score>=.045).slice(0,8).map(([k])=>k),
+        };
+      }
+    }
+    if (LUMA_PRO && scenes && enhanced) {
+      const objects=await detection.objects(img,attributes,crop,result.labels,votes);
+      result.visual.objects=objects;
+      result.labels=[...new Set([...objects.map(o=>o[0]), ...result.labels])];
     }
     if (faces) {
-      const f = await faceapi
-        .detectAllFaces(
-          img,
-          new faceapi.TinyFaceDetectorOptions({
-            inputSize: 320,
-            scoreThreshold: 0.45,
-          }),
-        )
-        .withFaceLandmarks()
-        .withFaceDescriptors();
-      result.vectors = f.map((x) => x.descriptor);
+      if(LUMA_PRO) await detection.faces();
+      const detections=[];
+      async function detect(input,x,y,scale,size,score) {
+        const found = await faceapi.detectAllFaces(input,
+          LUMA_PRO && input===img ? new faceapi.SsdMobilenetv1Options({minConfidence:.56,maxResults:60})
+            : new faceapi.TinyFaceDetectorOptions({inputSize:size,scoreThreshold:score}))
+          .withFaceLandmarks().withFaceDescriptors();
+        for(const f of found){
+          const b=f.detection.box;
+          if (Math.min(b.width,b.height)<24 || !f.descriptor.every(Number.isFinite)) continue;
+          detections.push({x:x+(b.x+b.width/2)*scale, y:y+(b.y+b.height/2)*scale,
+            size:Math.max(b.width,b.height)*scale, score:f.detection.score, v:f.descriptor});
+        }
+      }
+      await detect(img,0,0,1,enhanced?608:416,.5);
+      if (enhanced && Math.max(w,h)>540) {
+        // Overlapping square windows recover small faces near group-photo edges.
+        const s=Math.min(side,Math.max(w,h)*.64);
+        for(const x of [...new Set([0,w-s])]) for(const y of [...new Set([0,h-s])])
+          await detect(crop(img,x,y,s,s,512),x,y,s/512,416,.60);
+      }
+      const kept=[];
+      for(const d of detections.sort((a,b)=>b.score-a.score)) {
+        if(!kept.some(k=>Math.hypot(k.x-d.x,k.y-d.y)<Math.max(k.size,d.size)*.44)) kept.push(d);
+      }
+      result.vectors=kept.map(k=>k.v);
     }
     return result;
   }
@@ -359,13 +427,21 @@ let aiBusy = false,
   stopAI = false;
 function aiDialog() {
   modal(
-    "本地智能整理",
+    "智能整理",
     (linked
       ? '<label><input id="fullScan" type="checkbox"> 分析整个关联目录（包括其他页）</label>'
       : "") +
       '<p class="note">默认分析当前视图中的照片' +
       (linked ? "（当前页）" : "") +
-      '。模型随软件安装，不上传图像。人脸特征仅用于本轮比较，保存分组编号，不保存特征向量。</p><label><input id="sceneAI" type="checkbox" checked> 识别场景和物体</label><label><input id="faceAI" type="checkbox"> 按相似人脸自动分组</label><p class="note">每轮人脸分组独立编号，可能误判。可在照片信息面板中修正自动标签和分组。</p>' +
+      '。默认只分析新增或有变化的照片，手动修正会保留。</p>' +
+      '<label><input id="sceneAI" type="checkbox" checked> ' +
+      (LUMA_PRO ? "多视角分类、物体检测和图像索引" : "多视角分类和图像索引") + '</label>' +
+      '<label><input id="faceAI" type="checkbox"> 按相似人脸分组</label>' +
+      option("matchLevel","人物分组", [[".42","严格 · 减少误合并"],[".46","均衡"],[".50","宽松 · 减少拆分"]],prefs.matchLevel || ".46") +
+      (window.desktop?.faceStore ?
+        '<label><input id="rememberAI" type="checkbox" disabled> 加密保存人物特征，供下次分组</label><small id="vaultHint">正在检查系统加密服务…</small>' : "") +
+      '<p class="note">默认只在本次任务中比对人脸。要统一旧分组或调整阈值，请选中全部相关照片并重新分析。</p>' +
+      '<label><input id="forceAI" type="checkbox"> 重新分析已整理的照片</label>' +
       '<label><input type="checkbox" id="backgroundAI"> 整理时允许浏览和搜索</label>' +
       (window.desktop?.analysisProgress
         ? '<p class="note">切换到其他应用或最小化窗口后，整理会自动继续。关闭窗口会中断任务。</p>'
@@ -374,22 +450,55 @@ function aiDialog() {
     "analyze",
     "开始分析",
   );
+  const box=$("#rememberAI"), hint=$("#vaultHint");
+  if(box) window.desktop.faceStore("available","copy").catch(()=>false).then(ok=>{
+    box.disabled=!ok;
+    hint.textContent=ok?"仅限当前图库，不写入备份。可在设置中清除。":"系统加密服务不可用，本次仅在内存中比对。";
+    box.onchange=()=>{ if(box.checked) $("#faceAI").checked=true; };
+  });
 }
-function cluster(v, centers, prefix) {
-  let best = 0.48,
-    hit = -1;
-  for (let [i, c] of centers.entries()) {
-    const d = faceapi.euclideanDistance(c, v);
-    if (d < best) {
-      hit = i;
-      best = d;
+function cluster(v, centers, prefix, used = new Set(), threshold = .46) {
+  let best=Infinity, second=Infinity, hit;
+  for (const c of centers) {
+    if(used.has(c.name)) continue;
+    const d=faceapi.euclideanDistance(c.mean,v);
+    if (d<best) { second=best; best=d; hit=c; }
+    else second=Math.min(second,d);
+  }
+  // Uncertain assignments start a new group. A photo cannot match one group twice.
+  if (!hit || best>=threshold || (best>.3 && second-best<.045)) {
+    hit={name:"人物 "+prefix+"-"+String(centers.length+1).padStart(2,"0"),mean:Array.from(v),n:1};
+    centers.push(hit);
+  } else if(best<threshold-.035) {
+    hit.n++;
+    for(let i=0;i<v.length;i++) hit.mean[i]+=(v[i]-hit.mean[i])/Math.min(24,hit.n);
+  }
+  used.add(hit.name);
+  return hit.name;
+}
+async function analyzeImage(p, scenes, faces, enhanced) {
+  const img=new Image();
+  let url;
+  try {
+    if (enhanced && faces && !p.demo) {
+      try {
+        const blob=await smart.preview(await original(p),p.name,true);
+        url=URL.createObjectURL(blob);
+        img.src=url;
+        await img.decode();
+      } catch { img.src=await getPreview(p); }
+    } else img.src=await getPreview(p);
+    await img.decode();
+    let input=img;
+    if (Math.max(img.naturalWidth,img.naturalHeight)>1800) {
+      const scale=1800/Math.max(img.naturalWidth,img.naturalHeight);
+      input=document.createElement("canvas");
+      input.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      input.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      input.getContext("2d").drawImage(img,0,0,input.width,input.height);
     }
-  }
-  if (hit < 0) {
-    hit = centers.length;
-    centers.push(v);
-  }
-  return "人物 " + prefix + "-" + String(hit + 1).padStart(2, "0");
+    return await smart.predict(input, scenes, faces, enhanced);
+  } finally { if(url) URL.revokeObjectURL(url); }
 }
 async function reportAnalysis(value) {
   try {
@@ -403,14 +512,21 @@ async function analyze(clear = false) {
   let scenes = !clear && $("#sceneAI").checked,
     faces = !clear && $("#faceAI").checked;
   if (!clear && !scenes && !faces) return;
-  const taskRoot = linked;
+  const taskRoot = linked, enhanced=true, force=!!$("#forceAI")?.checked;
+  const remember=faces && enhanced && !!$("#rememberAI")?.checked;
+  const scope=taskRoot ? "root-"+taskRoot : "copy";
+  const threshold=Number($("#matchLevel")?.value || ".46");
+  if(!clear) prefs.matchLevel=$("#matchLevel").value;
+  const demoCenters=[];
+  let freshBank=false;
+  let skipped=0;
   const entire = linked && !!$("#fullScan")?.checked;
   const background = !!$("#backgroundAI")?.checked;
   dialog.close();
   let jobs = visible.filter((p) => !p.video);
   if (!entire && !jobs.length) return notify("请打开含照片的视图");
   const centers = [],
-    prefix = uid().slice(0, 4).toUpperCase();
+    prefix = uid().slice(0, 8).toUpperCase();
   let done = 0,
     fail = 0;
   const el = $("#progress");
@@ -426,7 +542,11 @@ async function analyze(clear = false) {
     document.body.classList.add("analyzing");
     if (background) backgroundAI();
     await reportAnalysis(0);
-    if (!clear) await smart.setup();
+    if (remember) {
+      centers.push(...await window.desktop.faceStore("load",scope));
+      freshBank=!centers.length;
+    }
+    if (!clear) { await save(); await smart.setup(); }
     let offset = 0,
       lastPercent = 0,
       total = jobs.length;
@@ -446,36 +566,40 @@ async function analyze(clear = false) {
         if (stopAI) break;
         $("#aiState").textContent =
           "本地分析 " + (done + fail + 1) + " / " + total;
-        await new Promise((r) => setTimeout(r, 24));
         try {
+          const needScene = scenes && (force || !p.sceneVersion || (!p.visual || p.sceneVersion<(LUMA_PRO?3:2)));
+          const needFace = faces && !p.fixedFaces &&
+            (force || !p.faceVersion || p.faceVersion<(LUMA_PRO?4:2) || (remember && (freshBank || ![3,5].includes(p.faceVersion))));
+          const patch = {id:p.id, mtime:p.mtime, analyzed:!clear};
           if (clear) {
-            p.labels = [];
-            p.faces = [];
-            p.analyzed = false;
-          } else {
-            const img = new Image();
-            img.src = await getPreview(p);
-            await img.decode();
-            const x = await smart.predict(img, scenes, faces);
-            if (scenes) p.labels = x.labels;
-            if (faces)
-              p.faces = [
-                ...new Set(x.vectors.map((v) => cluster(v, centers, prefix))),
-              ];
-            p.analyzed = true;
+            if(!p.fixedLabels) patch.labels=[];
+            if(!p.fixedFaces) patch.faces=[];
+            Object.assign(patch,{visual:null,sceneVersion:0,faceVersion:0});
+          } else if (needScene || needFace) {
+            await new Promise(resolve=>setTimeout(resolve,8));
+            const x=await analyzeImage(p,needScene,needFace,enhanced);
+            if (stopAI) break;
+            if (needScene) {
+              if (!p.fixedLabels) patch.labels=x.labels;
+              patch.sceneVersion=LUMA_PRO?3:2;
+              if(enhanced) patch.visual=x.visual;
+            }
+            if (needFace) {
+              const used=new Set(), bank=remember && p.demo ? demoCenters : centers;
+              patch.faces=x.vectors.map(v=>cluster(v,bank,bank===demoCenters?"DEMO"+prefix:prefix,used,threshold));
+              patch.faceVersion=(LUMA_PRO?4:2)+(remember && !p.demo?1:0);
+            }
+          } else skipped++;
+          if (clear || needScene || needFace) {
+            if (p.linked) {
+              await remote("analysis", patch);
+              for(const current of [p, visible.find(v=>v.id===p.id),sequence.find(v=>v.id===p.id),active])
+                if(current?.id===p.id) Object.assign(current,patch);
+            } else {
+              await save([{...p,...patch}]);
+              Object.assign(p,patch);
+            }
           }
-          if (p.linked) {
-            const patch = { id: p.id, mtime: p.mtime, analyzed: p.analyzed };
-            if (clear || scenes) patch.labels = p.labels;
-            if (clear || faces) patch.faces = p.faces;
-            await remote("analysis", patch);
-            for (const current of [
-              visible.find((v) => v.id === p.id),
-              sequence.find((v) => v.id === p.id),
-              active,
-            ])
-              if (current?.id === p.id) Object.assign(current, patch);
-          } else await save([p]);
           done++;
         } catch (e) {
           console.warn(e);
@@ -489,16 +613,17 @@ async function analyze(clear = false) {
       }
       if (entire) observeThumbs();
     } while (entire && !stopAI && jobs.length && offset < total);
+    if (remember && centers.length) await window.desktop.faceStore("save",scope,centers);
     notify(
       (stopAI ? "已停止 · " : clear ? "已清除 " : "已分析 ") +
-        done +
-        " 项" +
-        (faces ? " · " + centers.length + " 个人物分组" : "") +
-        (fail ? " · 失败 " + fail + " 项" : ""),
+        (done - skipped) +
+        " 项" + (skipped ? " · 跳过 " + skipped + " 项" : "") +
+        (faces ? " · " + (centers.length+demoCenters.length) + " 个人物分组" : "") +
+        (fail ? " · 失败 " + fail + " 项，请核对模型文件和原件" : ""),
     );
   } catch (e) {
     console.error(e);
-    notify("模型无法载入，请尝试兼容模式并重启应用");
+    notify(remember ? "请检查加密存储，取消记忆后可重新分析" : "模型无法载入，请尝试兼容模式并重启应用");
   } finally {
     await reportAnalysis(-1);
     document.body.classList.remove("analyzing");

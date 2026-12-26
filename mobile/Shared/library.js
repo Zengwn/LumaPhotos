@@ -30,13 +30,14 @@ function read(store, key) {
 function annotation(p) {
   const a = { id: p.id };
   for (const key of [
+    "manualPlace","autoPlace",
     "fav",
     "trash",
     "tags",
     "people",
     "labels",
     "faces",
-    "analyzed",
+    "analyzed", "sceneVersion","faceVersion","visual","fixedFaces","fixedLabels","stampAI",
     "adj",
     "note",
   ])
@@ -113,6 +114,13 @@ function entryFromAsset(raw) {
   }) || { date: "", time: "", timeSource: "unknown" };
   if (time.timeSource === "DateTimeOriginal") time.timeSource = "system";
   const saved = marks.get(id);
+  const stampAI=[size,modified,w,h].join("-");
+  if(saved?.stampAI && saved.stampAI!==stampAI){
+    delete saved.visual; delete saved.sceneVersion; delete saved.faceVersion;
+    if(!saved.fixedLabels) delete saved.labels;
+    if(!saved.fixedFaces) delete saved.faces;
+    saved.analyzed=false;
+  }
   if (saved && CaptureTime.future(saved.date)) {
     delete saved.date;
     delete saved.time;
@@ -140,7 +148,7 @@ function entryFromAsset(raw) {
     lat: window.LocalAlbum && !prefs.locate ? undefined : raw.lat,
     lon: window.LocalAlbum && !prefs.locate ? undefined : raw.lon,
     ...time,
-    ...marks.get(id),
+    ...marks.get(id),stampAI,
   };
   Places.refresh(item);
   return item;
@@ -257,6 +265,7 @@ window.libraryForeground = () => {
   wakeTimer = setTimeout(() => {
     if (!db || busyScan) return;
     if (aiBusy) {
+      stopAI = true;
       window.libraryForeground();
       return;
     }
@@ -374,78 +383,4 @@ async function locateMedia(generation) {
     readingGPS = false;
     if (epoch !== generation && !busyScan && prefs.locate) locateMedia(epoch);
   }
-}
-
-// Local, explicit transfer. Never request extra system permissions on restore.
-function assetKey(p) {
-  return JSON.stringify([p.name, p.w, p.h, p.video, p.duration, p.size || 0]);
-}
-function mobileSnapshot() {
-  const rows = items.map(p => [assetKey(p), annotation(p)]);
-  return JSON.stringify({format:"LumaDirect/1", prefs, albums, rows});
-}
-function transferPanel() {
-  if (aiBusy || busyScan) return notify("请等待整理和扫描完成");
-  modal("备份与恢复", '<p>复制下方文本保存备份，或粘贴另一台手机的备份。含位置、人物及相册信息，请妥善保管。仅包含已授权的媒体记录，不含原件。</p><textarea id="transferText" style="width:100%;height:24vh" spellcheck="false"></textarea><p>按文件名、尺寸、时长和可用的文件大小匹配，重复项跳过。恢复会合并相册并覆盖匹配项的标注和偏好。</p>',"restoreData","检查备份");
-  const field = $("#transferText");
-  field.value = mobileSnapshot();
-  field.onclick = () => field.select();
-}
-function planTransfer(raw) {
-  const data = JSON.parse(raw);
-  if (data.format !== "LumaDirect/1" || !Array.isArray(data.rows) || !Array.isArray(data.albums)) throw Error();
-  const local = new Map(), seen = new Set(), duplicates = new Set();
-  for (const p of items) {
-    const key = assetKey(p);
-    local.set(key,local.has(key) ? null : p);
-  }
-  for (const [key] of data.rows) {
-    if (seen.has(key)) duplicates.add(key);
-    seen.add(key);
-  }
-  const ids = new Map(), changes = [];
-  for (const [key,a] of data.rows) {
-    const p = local.get(key);
-    if (!p || duplicates.has(key)) continue;
-    if (typeof a.id !== "string" || ids.has(a.id)) throw Error();
-    for (const k of ["tags","people","labels","faces"])
-      if (a[k] != null && (!Array.isArray(a[k]) || !a[k].every(s=>typeof s==="string"))) throw Error();
-    for (const k of ["note","place","date","time"])
-      if (a[k]!=null && typeof a[k]!=="string") throw Error();
-    if (a.adj && (!Array.isArray(a.adj)||a.adj.length!==3||!a.adj.every(Number.isFinite))) throw Error();
-    if (a.customLocation && ![a.lat,a.lon].every(Number.isFinite)) throw Error();
-    ids.set(a.id,p.id);
-    changes.push(annotation({...a,id:p.id}));
-  }
-  const next = {...prefs}, groups = [...albums];
-  for (const k of ["nameMode","theme","gpu","view","cols","memories"])
-    if (typeof data.prefs[k]===typeof prefs[k]) next[k]=data.prefs[k];
-  if (!(next.cols>=2 && next.cols<=20)) throw Error();
-  for (const a of data.albums) {
-    if (typeof a.name!=="string" || typeof a.rule!=="string") throw Error();
-    const members = a.ids.map(i=>ids.get(i)).filter(Boolean);
-    const old = groups.find(g=>g.name===a.name && g.rule===a.rule);
-    if (old) groups[groups.indexOf(old)]={...old,ids:[...new Set([...old.ids,...members])]};
-    else groups.push({id:uid(),name:a.name,rule:a.rule,ids:members});
-  }
-  return {changes,next,groups,total:data.rows.length};
-}
-async function restoreData() {
-  if (aiBusy || busyScan) return notify("请等待整理和扫描完成");
-  let plan;
-  try { plan=planTransfer($("#transferText").value); }
-  catch { return notify("备份无效，请检查是否复制完整"); }
-  const {changes,next,groups,total}=plan;
-  modal("确认恢复", "<p>匹配 "+changes.length+" 项，跳过 "+(total-changes.length)+" 项。恢复后会重新载入图库。</p>","commitTransfer","确认恢复");
-  const button=dialog.querySelector('[data-do="commitTransfer"]');
-  button.onclick=e=>{
-    e.stopPropagation();
-    if (busyScan || aiBusy) return notify("请等待整理和扫描完成");
-    button.disabled=true;
-    const tx=db.transaction(["config","annotations"],"readwrite");
-    tx.oncomplete=()=>location.reload();
-    tx.onabort=()=>{button.disabled=false;notify("恢复失败，原数据已保留");};
-    tx.objectStore("config").put({prefs:next,albums:groups},"state");
-    for (const a of changes) tx.objectStore("annotations").put(a,a.id);
-  };
 }

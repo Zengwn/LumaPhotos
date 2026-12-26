@@ -8,7 +8,7 @@ const catalog = require("../catalog.cjs");
 async function test() {
   assert.match(places.locate(31.23, 121.47), /上海市/);
   assert.match(places.locate(30.25, 120.15), /浙江省 · 杭州市/);
-  assert.match(places.locate(48.85, 2.35), /Paris附近/);
+  assert.match(places.locate(48.85, 2.35), /巴黎/);
   assert.equal(places.locate(null, null), "");
   const custom = { lat: 31.23, lon: 121.47, place: "老家" };
   assert.equal(places.refresh(custom), false);
