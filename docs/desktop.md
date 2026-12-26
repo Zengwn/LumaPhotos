@@ -1,15 +1,19 @@
 # Luma Photos for desktop
 
-[Project home](../README.md) · [简体中文](desktop.zh-CN.md)
+[简体中文](desktop.zh-CN.md) · [Installation and checksums](Install.md) · [Project home](../README.md)
 
-## Install 1.0.1
+**December 26, 2026 rebuild**　The version remains 1.1.0. Download the desktop or offline HTML files again from [Releases](https://github.com/Zengwn/LumaPhotos/releases/tag/v1.1.0) and check them against the updated SHA-256 list.
+
+The installation table uses Standard filenames. Pro files start with `LumaPhotos-Pro-1.1.0` and the Linux package name is `luma-photos-pro`. For the portable Windows edition, extract the entire ZIP to a new folder and run `Luma.exe`.
+
+## Install 1.1.0
 
 | System | Installer | Remove |
 | --- | --- | --- |
-| Windows x64 | Run `LumaPhotos-1.0.1-Windows-x64-Setup.exe`. Approve the administrator prompt. Setup defaults to `C:\Program Files\Luma Photos` and lets you choose another directory. | Settings → Apps → Installed apps |
+| Windows x64 | Run `LumaPhotos-1.1.0-Windows-x64-Setup.exe`. Approve the administrator prompt. Setup defaults to `C:\Program Files\Luma Photos` and lets you choose another directory. | Settings → Apps → Installed apps |
 | macOS 13+ | Choose the AppleSilicon or Intel PKG for your Mac. The app installs under Applications. | Quit the app and move it to the Trash. |
-| Debian or Ubuntu x64 | `sudo apt install ./LumaPhotos-1.0.1-Linux-x64.deb` | `sudo apt remove luma-photos` |
-| RPM-based Linux x64 with DNF | `sudo dnf install ./LumaPhotos-1.0.1-Linux-x64.rpm` | `sudo dnf remove luma-photos` |
+| Debian or Ubuntu x64 | `sudo apt install ./LumaPhotos-1.1.0-Linux-x64.deb` | `sudo apt remove luma-photos` |
+| RPM-based Linux x64 with DNF | `sudo dnf install ./LumaPhotos-1.1.0-Linux-x64.rpm` | `sudo dnf remove luma-photos` |
 
 The Windows x64 installer uses the system’s 64-bit Program Files directory. It registers Luma Photos for all users and adds shared desktop and Start menu shortcuts. Each account keeps its own library under `%APPDATA%\Luma`.
 
@@ -48,7 +52,9 @@ The unencrypted file includes manual and rule-based albums, recognition results 
 Moving a photo to **Trash** (回收站) leaves the original in place. Select **Restore** (恢复) to bring it back. Delete one item from the viewer or select several in Trash. **Empty Trash** (清空回收站) includes all pages of the current library, even items hidden by search or filters.
 
 - **Linked folder** — Check the folder, file count and paired MOV clips in the confirmation dialog. **Permanently delete originals** (永久删除原件) removes files directly from disk, bypassing the system recycle bin. Cancel to keep them.
-- **Copy library and standalone HTML** — **Delete copies only** (仅删除副本) keeps the original files. In browsers with writable directory access, select **Choose original folder** (选择原件目录), grant access and review the matching paths. Confirm again to permanently delete the listed originals and copies. Luma skips unmatched or changed files. Without directory access, only the copies can be removed.
+- **Desktop copy library** — **Delete copies only** (仅删除副本) keeps the original files. In browsers with writable directory access, select **Choose original folder** (选择原件目录), grant access and review the matching paths. Confirm again to permanently delete the listed originals and copies. Luma skips unmatched or changed files. Without directory access, only the copies can be removed.
+
+- **Offline HTML from Releases** opens in temporary mode. Select files again after reloading, or open the copy library from the import dialog. Removing library records leaves originals on disk.
 
 For folder imports, select the original top-level folder. For single files, select the folder containing the files. Luma checks names, relative paths and file contents. A Live Photo includes a still and a movie. If one fails to delete, check both files in the original directory.
 
@@ -66,7 +72,13 @@ Use **Ctrl/⌘ + K** to focus search. Try `东京 2026` for Tokyo in 2026 or `�
 
 Local classification and face grouping can make mistakes. Review generated labels in **Info** (信息). Face groups are specific to a run. To compare a whole linked folder, choose whole-library analysis and enable face grouping in the same run. Press **Esc** to stop after the current photo.
 
-For a missing location, enter latitude and longitude in **Info**, for example `31.23, 121.47`. The map uses bundled Natural Earth coastlines. Luma checks offline prefecture boundaries in China. Elsewhere it can suggest a nearby settlement within 25 km. This is not street-level geocoding. Coordinates remain available under the expandable details control.
+For a missing location, enter latitude and longitude in **Info**, for example `31.23, 121.47`. The map uses bundled Natural Earth coastlines. In supported areas of China, Luma groups photos by district without overwriting their coordinates. Elsewhere it can suggest a nearby settlement within 25 km. This is not street-level geocoding. Coordinates remain available under the expandable details control.
+
+### Chinese semantic search in Pro
+
+Build the semantic index in **Smart Organize**. Try `雪山下的湖` (a lake below snowy mountains). Pro runs Chinese-CLIP locally for text and image matching, YOLOX-Tiny for object detection and HNSW for similarity search. Start with a small selection.
+
+![Pro](screenshots/search.jpg)
 
 ## Review and export
 
@@ -85,13 +97,15 @@ npm ci
 npm start
 ```
 
-Use `npm run unpacked` to build an unpacked desktop app or `npm run dist` for the host platform’s installer. See the [custom packaging notes in Chinese](../packaging/README.md) for the 1.0.1 builds.
+Use `npm run unpacked` to build an unpacked desktop app or `npm run dist` for the host platform’s installer. See the [custom packaging notes in Chinese](../packaging/README.md) for the 1.1.0 builds.
 
-For a standalone browser demo, run `python3 standalone.py` and open `Luma.html`. This mode lacks desktop folder linking and native RAW decoding. It uses separate browser storage, which can be lost when you clear browser data or change the profile or path.
+For the temporary browsing mode or the Pro build with embedded models, download the HTML file from Releases. For a development preview, run `python3 standalone.py` and open `Luma.html`. This mode lacks desktop folder linking and native RAW decoding. It uses separate browser storage, which can be lost when you clear browser data or change the profile or path.
 
-Run the catalog and date checks with Node.js. The remaining tests require Python Playwright and Chromium.
+Run the catalog and date checks with Node.js. The browser tests require Python Playwright and Chromium.
 
 ```sh
+python3 tests/test_standalone.py
+node tests/districts.cjs
 node tests/catalog-test.cjs
 node tests/capture-time.cjs
 node tests/local-catalog.cjs
