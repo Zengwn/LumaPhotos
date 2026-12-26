@@ -2,7 +2,7 @@
 
 **让硬盘里的老照片，按记忆中的时间排好。** 在 Windows、macOS 和 Linux 上直接关联照片文件夹，按时间、人物、地点翻看。照片不用上传，原件留在原处。
 
-[下载与版本记录](https://github.com/Zengwn/LumaPhotos/releases/tag/v1.1.0) · [English](README.md) · [交流与反馈](https://github.com/Zengwn/LumaPhotos/discussions)
+[下载与版本记录](https://github.com/Zengwn/LumaPhotos/releases/tag/v1.1.0) · [项目主页](https://zengwn.github.io/LumaPhotos/zh.html) · [English](README.md) · [交流与反馈](https://github.com/Zengwn/LumaPhotos/discussions)
 
 ![光屿相册 Pro 电脑版](docs/screenshots/timeline.jpg)
 
@@ -82,6 +82,8 @@
 | Xcode · iOS Simulator | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-iOS-Simulator.zip) | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-iOS-Simulator.zip) |
 | HTML | [HTML](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0.html) | [HTML](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0.html) |
 
-[Source · 完整源码](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Source.zip) · [SHA-256](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/SHA256SUMS.txt) · [Changelog · 更新说明](RELEASE.md)
+[两版完整源码](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Source.zip) · [SHA-256](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/SHA256SUMS.txt) · [更新说明](RELEASE.md)
 
 源码包含两个版本及本地模型。解压后使用 Python 3.11 或更高版本执行 `python restore.py`。进入 Base 或 Pro 目录，执行 `npm ci` 和 `npm start`。
+
+本仓库的 `main` 分支提供普通版源码。Pro 版源码和离线模型请下载上方的「两版完整源码」。

@@ -89,6 +89,8 @@ Download the HTML file and open it locally in a desktop browser. Choose a folder
 | Xcode · iOS Simulator | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-iOS-Simulator.zip) | [ZIP](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0-iOS-Simulator.zip) |
 | HTML | [HTML](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0.html) | [HTML](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-Pro-1.1.0.html) |
 
-[Source · 完整源码](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Source.zip) · [SHA-256](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/SHA256SUMS.txt) · [Changelog · 更新说明](RELEASE.md)
+[Source for both editions](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/LumaPhotos-1.1.0-Source.zip) · [SHA-256](https://github.com/Zengwn/LumaPhotos/releases/download/v1.1.0/SHA256SUMS.txt) · [Release notes](RELEASE.md)
 
 The source archive contains both editions and their offline models. Extract it, run `python restore.py` with Python 3.11+, then run `npm ci` and `npm start` in Base or Pro using Node.js 24.
+
+The `main` branch contains the standard edition. For Pro and its offline models, use the source archive linked above.
